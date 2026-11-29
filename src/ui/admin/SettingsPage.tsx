@@ -22,6 +22,7 @@ export const SettingsPage: React.FC = () => {
   const { data: currentSettings, reload } = useAsync(() => repo.getSettings(), []);
 
   const [outletModalOpen, setOutletModalOpen] = useState(false);
+  const [termsModalOpen, setTermsModalOpen] = useState(false);
   const [waModalOpen, setWaModalOpen] = useState(false);
 
   // Outlet form
@@ -31,7 +32,10 @@ export const SettingsPage: React.FC = () => {
   const [address, setAddress] = useState('');
   const [openTime, setOpenTime] = useState('09:00');
   const [closeTime, setCloseTime] = useState('18:00');
-  const [dailyCapacity, setDailyCapacity] = useState(8.5);
+
+  // Terms form
+  const [priceDisclaimer, setPriceDisclaimer] = useState('');
+  const [deliveryTerms, setDeliveryTerms] = useState('');
 
   const openOutletModal = () => {
     if (currentSettings) {
@@ -41,9 +45,22 @@ export const SettingsPage: React.FC = () => {
       setAddress(currentSettings.address || 'Mampang Prapatan, Jakarta Selatan');
       setOpenTime(currentSettings.openTime || '09:00');
       setCloseTime(currentSettings.closeTime || '18:00');
-      setDailyCapacity(currentSettings.dailyCapacity || 8.5);
     }
     setOutletModalOpen(true);
+  };
+
+  const openTermsModal = () => {
+    if (currentSettings) {
+      setPriceDisclaimer(
+        currentSettings.priceDisclaimer ||
+          'Harga merupakan referensi. Harga akhir dapat berubah berdasarkan kondisi barang setelah pengecekan di toko.',
+      );
+      setDeliveryTerms(
+        currentSettings.deliveryTerms ||
+          '• Diantar Sendiri (Drop-off): Gratis langsung ke workshop\n• Free Antar Jemput (Maks. 3KM): Gratis untuk min. 2 pasang sepatu\n• Antar Jemput 1 Pasang (Maks. 3KM): +Rp 10.000\n• Antar Jemput (> 3KM): +Rp 20.000',
+      );
+    }
+    setTermsModalOpen(true);
   };
 
   const handleSaveOutlet = async (e: React.FormEvent) => {
@@ -56,13 +73,27 @@ export const SettingsPage: React.FC = () => {
         address,
         openTime,
         closeTime,
-        dailyCapacity: Number(dailyCapacity) || 8.5,
       });
       setOutletModalOpen(false);
       await reload();
       alert('Pengaturan outlet & jam operasional berhasil disimpan!');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Gagal menyimpan');
+    }
+  };
+
+  const handleSaveTerms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await repo.updateSettings({
+        priceDisclaimer: priceDisclaimer.trim(),
+        deliveryTerms: deliveryTerms.trim(),
+      });
+      setTermsModalOpen(false);
+      await reload();
+      alert('Syarat & ketentuan berhasil diperbarui!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Gagal menyimpan syarat & ketentuan');
     }
   };
 
@@ -146,6 +177,28 @@ export const SettingsPage: React.FC = () => {
               <StoreIcon size={18} color="#001b3a" />
             </span>
             <strong style={{ fontSize: '0.92rem' }}>Kelola Outlet</strong>
+          </div>
+          <span style={{ color: '#94a3b8', fontSize: '1.2rem' }}>›</span>
+        </div>
+
+        {/* 2b. Syarat & Ketentuan */}
+        <div
+          onClick={openTermsModal}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '14px 18px',
+            borderBottom: '1px solid #f1f5f9',
+            cursor: 'pointer',
+            color: '#0f172a',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', borderRadius: '8px', background: '#f0f4f9' }}>
+              <TagIcon size={18} color="#001b3a" />
+            </span>
+            <strong style={{ fontSize: '0.92rem' }}>Syarat &amp; Ketentuan</strong>
           </div>
           <span style={{ color: '#94a3b8', fontSize: '1.2rem' }}>›</span>
         </div>
@@ -363,6 +416,59 @@ export const SettingsPage: React.FC = () => {
                   </button>
                   <button type="submit" className="btn" style={{ flex: 1, background: '#001b3a' }}>
                     Simpan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* Modal: Syarat & Ketentuan */}
+      {termsModalOpen && (
+        <ModalPortal>
+          <div className="modal-backdrop" onClick={() => setTermsModalOpen(false)} style={{ zIndex: 9000 }}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '460px', width: '92%', margin: '0 auto', padding: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid #e2e8f0' }}>
+                <h2 style={{ fontSize: '1.08rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>Syarat &amp; Ketentuan Toko</h2>
+                <button
+                  type="button"
+                  onClick={() => setTermsModalOpen(false)}
+                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex' }}
+                >
+                  <CloseIcon size={18} color="#64748b" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveTerms} className="stack" style={{ gap: '12px', padding: '18px 20px' }}>
+                <label className="field">
+                  <span>Ketentuan Harga &amp; Pengerjaan (Publik)</span>
+                  <textarea
+                    value={priceDisclaimer}
+                    onChange={(e) => setPriceDisclaimer(e.target.value)}
+                    rows={3}
+                    placeholder="Contoh: Harga merupakan referensi. Harga akhir dapat berubah berdasarkan kondisi barang."
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Ketentuan Layanan Antar-Jemput (1 poin per baris)</span>
+                  <textarea
+                    value={deliveryTerms}
+                    onChange={(e) => setDeliveryTerms(e.target.value)}
+                    rows={5}
+                    placeholder="• Diantar Sendiri (Drop-off): Gratis langsung ke workshop"
+                    required
+                  />
+                  <span style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px', display: 'block' }}>
+                    Gunakan pemisah titik dua (:) per baris, misal <code>Nama Opsi: Keterangan</code> agar tampil rapi di halaman publik.
+                  </span>
+                </label>
+                <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
+                  <button type="button" className="btn secondary" style={{ flex: 1 }} onClick={() => setTermsModalOpen(false)}>
+                    Batal
+                  </button>
+                  <button type="submit" className="btn" style={{ flex: 1, background: '#001b3a' }}>
+                    Simpan Ketentuan
                   </button>
                 </div>
               </form>

@@ -42,7 +42,9 @@ function handleRequest(e) {
         staff: getSheetData(ss, 'staff'),
         announcements: getSheetData(ss, 'announcements'),
         settings: getSettingsData(ss),
-        customers: getSheetData(ss, 'customers')
+        customers: getSheetData(ss, 'customers'),
+        fragrances: getSheetData(ss, 'fragrances'),
+        products: getSheetData(ss, 'products')
       };
       return jsonResponse({ ok: true, data: data });
     }
@@ -105,6 +107,20 @@ function handleRequest(e) {
     if (action === 'saveStaff') {
       upsertRow(ss, 'staff', 'id', payload.staff.id, payload.staff);
       return jsonResponse({ ok: true, message: 'Pegawai berhasil disimpan' });
+    }
+
+    // 12. ACTION: SIMPAN PARFUM (SAVE FRAGRANCE)
+    if (action === 'saveFragrance') {
+      var frag = payload.fragrance;
+      upsertRow(ss, 'fragrances', 'id', frag.id, frag);
+      return jsonResponse({ ok: true, message: 'Parfum berhasil disimpan' });
+    }
+
+    // 13. ACTION: SIMPAN PRODUK ADD-ON (SAVE PRODUCT)
+    if (action === 'saveProduct') {
+      var prod = payload.product;
+      upsertRow(ss, 'products', 'id', prod.id, prod);
+      return jsonResponse({ ok: true, message: 'Produk berhasil disimpan' });
     }
 
     return jsonResponse({ ok: false, message: 'Aksi tidak dikenal: ' + action });
@@ -269,6 +285,8 @@ function saveSettingsData(ss, settingsObj) {
     rows.push([k, v]);
   }
   if (rows.length > 0) {
-    sheet.getRange(1, 1, rows.length, 2).setValues(rows);
+    var range = sheet.getRange(1, 1, rows.length, 2);
+    range.setNumberFormat('@');
+    range.setValues(rows);
   }
 }

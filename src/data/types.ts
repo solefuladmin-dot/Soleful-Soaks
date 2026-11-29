@@ -187,29 +187,6 @@ export interface EstimateHistoryEntry {
   byName: string;
 }
 
-export type PhotoProvider = 'local' | 'gdrive';
-export type PhotoStatus = 'active' | 'deleted' | 'delete_failed';
-
-export interface OrderPhoto {
-  id: ID;
-  orderId: ID;
-  provider: PhotoProvider;
-  fileId: string;
-  folderId: string | null;
-  mimeType: string;
-  sizeBytes: number;
-  width: number;
-  height: number;
-  labels: string[];
-  caption: string;
-  status: PhotoStatus;
-  uploadedAt: ISODateTime;
-  uploadedById: ID | null;
-  uploadedByName: string;
-  deletedAt: ISODateTime | null;
-  deleteNote: string;
-}
-
 export type AnnouncementCategory =
   | 'kendala'
   | 'teknis'
@@ -248,8 +225,6 @@ export interface AuditLog {
   level: AuditLevel;
 }
 
-export type RetentionBasis = 'picked_up_or_completed' | 'completed' | 'picked_up';
-
 export interface Settings {
   businessName: string;
   tagline: string;
@@ -270,9 +245,8 @@ export interface Settings {
   holidays: DateKey[];
   estimateHorizonDays: number;
   priceDisclaimer: string;
-  retentionMonths: number;
-  retentionBasis: RetentionBasis;
-  collageLabels: [string, string, string, string];
+  /** Ketentuan layanan antar-jemput yang dapat diedit dari Pengaturan. */
+  deliveryTerms: string;
   /** Opsional: pelanggan wajib memasukkan 4 digit terakhir nomor WA saat cek pesanan. */
   trackingRequirePhoneSuffix: boolean;
   updatedAt: ISODateTime;
@@ -310,5 +284,4 @@ export interface PublicOrderView {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   paidAt: ISODateTime | null;
-  photos: { id: ID; labels: string[]; caption: string; uploadedAt: ISODateTime; available: boolean }[];
 }

@@ -103,9 +103,8 @@ export function defaultSettings(now: string): Settings {
     holidays: [],
     estimateHorizonDays: 60,
     priceDisclaimer: 'Harga merupakan referensi. Harga akhir dapat berubah berdasarkan kondisi barang setelah pengecekan di toko.',
-    retentionMonths: 6,
-    retentionBasis: 'picked_up_or_completed',
-    collageLabels: ['Foto 1', 'Foto 2', 'Foto 3', 'Foto 4'],
+    deliveryTerms:
+      '• Diantar Sendiri (Drop-off): Gratis langsung ke workshop\n• Free Antar Jemput (Maks. 3KM): Gratis untuk min. 2 pasang sepatu\n• Antar Jemput 1 Pasang (Maks. 3KM): +Rp 10.000\n• Antar Jemput (> 3KM): +Rp 20.000',
     trackingRequirePhoneSuffix: false,
     updatedAt: now,
   };

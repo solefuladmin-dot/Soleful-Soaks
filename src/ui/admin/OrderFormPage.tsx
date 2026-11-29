@@ -80,6 +80,7 @@ export const OrderFormPage: React.FC = () => {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
 
   const { data: dbServices } = useAsync(() => repo.listServices(false), []);
+  const { data: dbFragrances } = useAsync(() => repo.listFragrances(false), []);
   const { data: settings } = useAsync(() => repo.getSettings(), []);
 
   // Screen mode: 'catalog' (Image 1, 3) vs 'confirm' (Image 7)
@@ -112,6 +113,13 @@ export const OrderFormPage: React.FC = () => {
   const [priorityModalOpen, setPriorityModalOpen] = useState(false);
   const [selectedParfum, setSelectedParfum] = useState<string>('Tanpa Parfum');
   const [extraNotes, setExtraNotes] = useState('');
+  const [customEstimateAt, setCustomEstimateAt] = useState<string>('');
+  const [estimateEdited, setEstimateEdited] = useState(false);
+
+  const toLocalDatetimeInput = (d: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
 
   // Post-submit success modal (Image 5)
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
@@ -252,6 +260,13 @@ export const OrderFormPage: React.FC = () => {
       const parfumFromNotes = ord.internalNotes?.match(/Parfum:\s*([^|]+)/i)?.[1]?.trim();
       setSelectedParfum(ord.fragranceName || parfumFromNotes || 'Tanpa Parfum');
       if (ord.estimateSource === 'manual') setIsPriority(true);
+      if (ord.estimatedAt) {
+        const d = new Date(ord.estimatedAt);
+        if (!Number.isNaN(d.getTime())) {
+          setCustomEstimateAt(toLocalDatetimeInput(d));
+          setEstimateEdited(true);
+        }
+      }
       if (ord.internalNotes?.includes('Gratis')) setPickupOption('free_pickup_min2');
       else if (ord.internalNotes?.includes('10.000')) setPickupOption('pickup_10k');
       else if (ord.internalNotes?.includes('20.000')) setPickupOption('pickup_20k');
@@ -286,6 +301,33 @@ export const OrderFormPage: React.FC = () => {
     return sum;
   }, [selectedItems, activeDelivery]);
 
+  const autoEstimatedDate = useMemo(() => {
+    const base = editingOrder ? new Date(editingOrder.receivedAt) : new Date();
+    const expressHrs = selectedItems
+      .map((s) => s.expressHours)
+      .filter((h): h is number => h != null && h > 0);
+    if (expressHrs.length > 0) {
+      const minHours = Math.min(...expressHrs);
+      return new Date(base.getTime() + minHours * 3600 * 1000);
+    }
+    const maxDays = selectedItems.length > 0 ? Math.max(...selectedItems.map((s) => s.durationDays || 2), 1) : 2;
+    return new Date(base.getTime() + maxDays * 24 * 3600 * 1000);
+  }, [selectedItems, editingOrder]);
+
+  useEffect(() => {
+    if (!estimateEdited && !editOrderId) {
+      setCustomEstimateAt(toLocalDatetimeInput(autoEstimatedDate));
+    }
+  }, [autoEstimatedDate, estimateEdited, editOrderId]);
+
+  const parfumOptions = useMemo(() => {
+    const base = ['Tanpa Parfum', ...(dbFragrances || []).map((f) => f.name)];
+    if (selectedParfum && !base.includes(selectedParfum)) {
+      base.push(selectedParfum);
+    }
+    return base;
+  }, [dbFragrances, selectedParfum]);
+
   // Handle final order creation (Image 5)
   const handleCreateTransaction = async () => {
     if (selectedItems.length === 0) {
@@ -296,9 +338,10 @@ export const OrderFormPage: React.FC = () => {
     setSubmitting(true);
     try {
       const now = new Date();
-      // Calculate completion date based on maximum duration
-      const maxDays = Math.max(...selectedItems.map((s) => s.durationDays), 2);
-      const estDate = new Date(now.getTime() + maxDays * 24 * 3600 * 1000);
+      const parsedCustom = customEstimateAt ? new Date(customEstimateAt) : null;
+      const finalEstDate =
+        parsedCustom && !Number.isNaN(parsedCustom.getTime()) ? parsedCustom : autoEstimatedDate;
+      const isManualEst = isPriority || estimateEdited;
 
       // Map selected items to OrderServiceLine
       const serviceLines = selectedItems.map((s) => {
@@ -355,15 +398,19 @@ export const OrderFormPage: React.FC = () => {
         conditionNotes: extraNotes || 'Kondisi standar',
         services: serviceLines,
         products: [],
-        fragranceId: null,
+        fragranceId: dbFragrances?.find((f) => f.name === selectedParfum)?.id ?? null,
         fragranceName: selectedParfum,
         receivedAt: editingOrder ? editingOrder.receivedAt : now.toISOString(),
         estimate: {
-          earliestAt: estDate.toISOString(),
-          estimatedAt: estDate.toISOString(),
-          source: isPriority ? 'manual' : 'auto',
-          autoAt: estDate.toISOString(),
-          reason: isPriority ? 'Pesanan Prioritas Pelanggan' : 'Standar pengerjaan',
+          earliestAt: finalEstDate.toISOString(),
+          estimatedAt: finalEstDate.toISOString(),
+          source: isManualEst ? 'manual' : 'auto',
+          autoAt: autoEstimatedDate.toISOString(),
+          reason: isPriority
+            ? 'Pesanan Prioritas Pelanggan'
+            : estimateEdited
+              ? 'Disesuaikan manual oleh kasir'
+              : 'Standar pengerjaan',
         },
         payment: editingOrder
           ? {
@@ -1296,11 +1343,14 @@ export const OrderFormPage: React.FC = () => {
               padding: '14px 16px',
             }}
           >
-            <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', marginBottom: '10px' }}>
-              Pilihan Parfum
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>
+                Pilihan Parfum
+              </span>
+              <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Sesuai katalog pewangi</span>
             </div>
             <div className="stack" style={{ gap: '8px', fontSize: '0.85rem' }}>
-              {['Tanpa Parfum', 'Vanilla Sweet Shoes', 'Fresh Apple Mint', 'Bubblegum Fresh'].map((p) => (
+              {parfumOptions.map((p) => (
                 <label key={p} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
                   <input
                     type="radio"
@@ -1314,6 +1364,63 @@ export const OrderFormPage: React.FC = () => {
                 </label>
               ))}
             </div>
+          </div>
+
+          {/* 5b. Estimasi Selesai (Bisa Diubah) */}
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #e2e8f0',
+              padding: '14px 16px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>
+                Estimasi Selesai
+              </div>
+              {estimateEdited && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEstimateEdited(false);
+                    setCustomEstimateAt(toLocalDatetimeInput(autoEstimatedDate));
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#bf2f3b',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  Reset Otomatis
+                </button>
+              )}
+            </div>
+            <input
+              type="datetime-local"
+              value={customEstimateAt}
+              onChange={(e) => {
+                setCustomEstimateAt(e.target.value);
+                setEstimateEdited(true);
+              }}
+              style={{
+                width: '100%',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '10px',
+                padding: '10px 12px',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                color: '#0f172a',
+              }}
+            />
+            <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', marginTop: '6px' }}>
+              Otomatis dihitung dari durasi layanan, namun bisa diubah manual sesuai kesepakatan dengan pelanggan.
+            </span>
           </div>
 
           {/* 5. Informasi Tambahan */}

@@ -12,7 +12,6 @@ import type {
   ISODateTime,
   Order,
   OrderItem,
-  OrderPhoto,
   OrderProductLine,
   OrderServiceLine,
   OrderStatus,
@@ -64,39 +63,6 @@ export type TrackResult =
   | { ok: true; order: PublicOrderView }
   | { ok: false; error: 'invalid' | 'not_found' | 'rate_limited'; message: string };
 
-export interface PhotoIntegrationStatus {
-  provider: 'local' | 'gdrive';
-  configured: boolean;
-  label: string;
-  detail: string;
-}
-
-export interface CollageMeta {
-  labels: string[];
-  caption: string;
-  width: number;
-  height: number;
-}
-
-export interface RetentionItem {
-  photo: OrderPhoto;
-  orderCode: string | null;
-  expiresAt: ISODateTime | null;
-  eligible: boolean;
-  reason: string;
-  result?: 'deleted' | 'failed';
-  error?: string;
-}
-
-export interface RetentionReport {
-  ranAt: ISODateTime;
-  dryRun: boolean;
-  checked: number;
-  items: RetentionItem[];
-  deleted: number;
-  failed: number;
-}
-
 export type SaveInput<T extends { id: ID }> = Omit<T, 'id' | 'createdAt' | 'updatedAt'> & { id?: ID };
 
 export interface Repo {
@@ -146,14 +112,6 @@ export interface Repo {
   statusHistory(orderId: ID): Promise<StatusHistoryEntry[]>;
   estimateHistory(orderId: ID): Promise<EstimateHistoryEntry[]>;
 
-  // --- Photos ---
-  photoIntegration(): PhotoIntegrationStatus;
-  listPhotos(orderId?: ID): Promise<OrderPhoto[]>;
-  uploadCollage(orderId: ID, blob: Blob, meta: CollageMeta): Promise<OrderPhoto>;
-  photoUrl(photoId: ID): Promise<string | null>;
-  deletePhoto(photoId: ID, note: string): Promise<OrderPhoto>;
-  runRetention(dryRun: boolean, now?: Date): Promise<RetentionReport>;
-
   // --- Announcements ---
   listAnnouncements(): Promise<Announcement[]>;
   listPublicAnnouncements(): Promise<Announcement[]>;
@@ -162,7 +120,6 @@ export interface Repo {
 
   // --- Public tracking (no login) ---
   trackOrder(code: string, phoneSuffix?: string): Promise<TrackResult>;
-  publicPhotoUrl(code: string, photoId: ID, phoneSuffix?: string): Promise<string | null>;
 
   // --- Audit ---
   listAudit(limit?: number): Promise<AuditLog[]>;

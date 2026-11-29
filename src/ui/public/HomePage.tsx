@@ -66,57 +66,24 @@ const DELIVERY_TIERS = [
   },
 ];
 
-const PARFUMS = [
-  {
-    name: 'Vanilla Sweet Shoes',
-    note: 'Manis lembut & tahan lama',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z" />
-        <path d="M19 12a7 7 0 0 0-14 0" />
-        <path d="M12 3v2" />
-        <path d="M12 8c.5-1 1.5-1 2 0" />
-      </svg>
-    ),
-    bg: '#fef3c7',
-  },
-  {
-    name: 'Fresh Apple Mint',
-    note: 'Segar dingin & fruity',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 20.94c1.88-1.12 3.14-2.73 3.68-4.59.56-1.92.36-3.88-.51-5.63A7.99 7.99 0 0 0 4.1 6.54c-1.74 2.89-1.94 6.33-.51 9.4 1.43 3.06 4.3 5 8.41 5Z" />
-        <path d="M12 3c1 2 2 3.5 3 4" />
-        <path d="M9 13c1.5 1 3.5 1 5 0" />
-      </svg>
-    ),
-    bg: '#dcfce7',
-  },
-  {
-    name: 'Bubblegum Fresh',
-    note: 'Manis permen ceria',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#db2777" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="7" />
-        <path d="M12 5v-3" />
-        <path d="M9 10a3 3 0 0 1 3-3" />
-        <circle cx="17.5" cy="8.5" r="2.5" />
-      </svg>
-    ),
-    bg: '#fce7f3',
-  },
-  {
-    name: 'Tanpa Parfum',
-    note: 'Original bersih netral',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-      </svg>
-    ),
-    bg: '#f1f5f9',
-  },
+const DEFAULT_OFFICIAL_PARFUMS = [
+  { name: 'Orchid Breeze', description: 'Aroma bunga anggrek segar & mewah' },
+  { name: 'Vanilla Latte', description: 'Aroma manis lembut kopi susu vanilla' },
+  { name: 'Green Apple', description: 'Aroma apel hijau segar & renyah' },
+  { name: 'Mandarin Orange', description: 'Aroma jeruk mandarin segar & ceria' },
+  { name: 'Coffee', description: 'Aroma kopi hangat penetral bau membandel' },
 ];
+
+function getParfumStyle(name: string): { bg: string; color: string } {
+  const lower = name.toLowerCase();
+  if (lower.includes('orchid') || lower.includes('lavender')) return { bg: '#f3e8ff', color: '#9333ea' };
+  if (lower.includes('vanilla') || lower.includes('vanila')) return { bg: '#fef3c7', color: '#d97706' };
+  if (lower.includes('apple') || lower.includes('mint')) return { bg: '#dcfce7', color: '#16a34a' };
+  if (lower.includes('orange') || lower.includes('mandarin') || lower.includes('citrus')) return { bg: '#ffedd5', color: '#ea580c' };
+  if (lower.includes('coffee') || lower.includes('coffe') || lower.includes('kopi')) return { bg: '#efebe9', color: '#6d4c41' };
+  if (lower.includes('tanpa')) return { bg: '#f1f5f9', color: '#64748b' };
+  return { bg: '#ffe4e6', color: '#bf2f3b' };
+}
 
 function checkStoreOpen(openTimeStr?: string, closeTimeStr?: string): { isOpen: boolean; label: string } {
   const open = openTimeStr || '09:00';
@@ -149,6 +116,31 @@ export const HomePage: React.FC = () => {
   const { data: settings } = useAsync(() => repo.getSettings(), []);
   const { data: announcements } = useAsync(() => repo.listPublicAnnouncements(), []);
   const { data: dbServices } = useAsync(() => repo.listServices(), []);
+  const { data: dbFragrances } = useAsync(() => repo.listFragrances(false), []);
+
+  const parfums = useMemo(() => {
+    const activeList = dbFragrances && dbFragrances.length > 0 ? dbFragrances : DEFAULT_OFFICIAL_PARFUMS;
+    return [
+      ...activeList.map((f) => ({
+        name: f.name,
+        note: f.description || 'Aroma higienis tahan lama',
+        ...getParfumStyle(f.name),
+      })),
+      {
+        name: 'Tanpa Parfum',
+        note: 'Original bersih netral tanpa aroma',
+        ...getParfumStyle('Tanpa Parfum'),
+      },
+    ];
+  }, [dbFragrances]);
+
+  const deliveryLines = useMemo(() => {
+    if (!settings?.deliveryTerms?.trim()) return null;
+    return settings.deliveryTerms
+      .split('\n')
+      .map((l) => l.replace(/^[•\-*]\s*/, '').trim())
+      .filter(Boolean);
+  }, [settings?.deliveryTerms]);
 
   const services = useMemo<ServiceItem[]>(() => {
     const list = dbServices && dbServices.length > 0 ? dbServices : SEED_SERVICES;
@@ -536,6 +528,11 @@ export const HomePage: React.FC = () => {
                 Lihat Semua Layanan ({services.length}) →
               </Link>
             </div>
+            {settings?.priceDisclaimer && (
+              <p className="small muted" style={{ fontSize: '0.73rem', margin: '10px 2px 0', lineHeight: 1.45 }}>
+                * {settings.priceDisclaimer}
+              </p>
+            )}
           </section>
 
           {/* ======================================================== */}
@@ -555,41 +552,70 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="stack" style={{ gap: '8px' }}>
-              {DELIVERY_TIERS.map((tier) => (
-                <div
-                  key={tier.title}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    padding: '10px 12px',
-                    background: '#f8fafc',
-                    borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
-                  }}
-                >
-                  <div>
-                    <strong style={{ fontSize: '0.86rem', color: '#0f172a', display: 'block' }}>
-                      {tier.title}
-                    </strong>
-                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>{tier.sub}</span>
-                  </div>
-                  <span
+              {deliveryLines ? (
+                deliveryLines.map((line, idx) => {
+                  const [titlePart, ...rest] = line.split(':');
+                  const subPart = rest.join(':').trim();
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        padding: '10px 12px',
+                        background: '#f8fafc',
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: '0.86rem', color: '#0f172a', display: 'block' }}>
+                          {subPart ? titlePart.trim() : line}
+                        </strong>
+                        {subPart && <span style={{ fontSize: '0.74rem', color: '#64748b' }}>{subPart}</span>}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                DELIVERY_TIERS.map((tier) => (
+                  <div
+                    key={tier.title}
                     style={{
-                      background: tier.badgeBg,
-                      color: tier.badgeColor,
-                      fontSize: '0.74rem',
-                      fontWeight: 800,
-                      padding: '3px 10px',
-                      borderRadius: '999px',
-                      whiteSpace: 'nowrap',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      padding: '10px 12px',
+                      background: '#f8fafc',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
                     }}
                   >
-                    {tier.fee}
-                  </span>
-                </div>
-              ))}
+                    <div>
+                      <strong style={{ fontSize: '0.86rem', color: '#0f172a', display: 'block' }}>
+                        {tier.title}
+                      </strong>
+                      <span style={{ fontSize: '0.74rem', color: '#64748b' }}>{tier.sub}</span>
+                    </div>
+                    <span
+                      style={{
+                        background: tier.badgeBg,
+                        color: tier.badgeColor,
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                        padding: '3px 10px',
+                        borderRadius: '999px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {tier.fee}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
 
             {waUrl && (
@@ -637,7 +663,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="grid grid-2" style={{ gap: '10px' }}>
-              {PARFUMS.map((p) => (
+              {parfums.map((p) => (
                 <article
                   key={p.name}
                   className="public-parfum-card"
@@ -664,7 +690,14 @@ export const HomePage: React.FC = () => {
                     }}
                     aria-hidden="true"
                   >
-                    {p.icon}
+                    {p.name === 'Tanpa Parfum' ? (
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={p.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="9" />
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+                      </svg>
+                    ) : (
+                      <PerfumeBottleIllustration size={22} color={p.color} />
+                    )}
                   </div>
                   <div>
                     <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: '#001b3a' }}>

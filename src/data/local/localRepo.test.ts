@@ -201,43 +201,6 @@ describe('LocalRepo', () => {
       await expect(repo.updateSettings({ closedWeekdays: [0, 1, 2, 3, 4, 5, 6] })).rejects.toThrow();
     });
 
-    it('photo retention deletes only eligible files and keeps order history', async () => {
-      const a = await repo.createOrder(await draft());
-      const b = await repo.createOrder(await draft({ customer: { name: 'Sari', phone: '081299998888' } }));
-      const blob = new Blob([new Uint8Array(1000)], { type: 'image/jpeg' });
-      const pa = await repo.uploadCollage(a.id, blob, { labels: ['1', '2', '3', '4'], caption: 'Sebelum', width: 1600, height: 1600 });
-      const pb = await repo.uploadCollage(b.id, blob, { labels: ['1', '2', '3', '4'], caption: 'Sebelum', width: 1600, height: 1600 });
-      await expect(repo.uploadCollage(a.id, new Blob(['x'], { type: 'text/plain' }), { labels: [], caption: '', width: 1, height: 1 })).rejects.toThrow();
-
-      await repo.updateStatus(a.id, 'diambil', '');
-      // b still in progress
-
-      const relogin = () => repo.signIn('admin@example.com', 'rahasia123');
-      clock = new Date(2027, 3, 1, 10); // ~5.5 months later: nothing eligible
-      await relogin();
-      let rep = await repo.runRetention(false);
-      expect(rep.deleted).toBe(0);
-
-      clock = new Date(2027, 4, 1, 10); // > 6 months after pickup
-      await relogin();
-      const dry = await repo.runRetention(true);
-      expect(dry.items.filter((i) => i.eligible).length).toBe(1);
-      expect(blobs.has(pa.fileId)).toBe(true); // dry run deletes nothing
-
-      rep = await repo.runRetention(false);
-      expect(rep.deleted).toBe(1);
-      expect(blobs.has(pa.fileId)).toBe(false);
-      expect(blobs.has(pb.fileId)).toBe(true);
-
-      const photos = await repo.listPhotos(a.id);
-      expect(photos[0].status).toBe('deleted');
-      expect(photos[0].deletedAt).toBeTruthy();
-      const order = await repo.getOrder(a.id);
-      expect(order!.total).toBe(35000);
-      expect((await repo.statusHistory(a.id)).length).toBe(2);
-      expect((await repo.listAudit()).some((l) => l.action === 'photo.retention')).toBe(true);
-    });
-
     it('public announcements respect status and dates', async () => {
       await repo.saveAnnouncement({ title: 'Draft', body: 'x', category: 'promosi', publishAt: clock.toISOString(), expiresAt: null, status: 'draft', important: false });
       await repo.saveAnnouncement({ title: 'Libur', body: 'x', category: 'libur', publishAt: clock.toISOString(), expiresAt: '2026-10-25T00:00:00.000Z', status: 'published', important: true });

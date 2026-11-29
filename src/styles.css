@@ -2036,13 +2036,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-wi
   .bar-row .right { text-align: right; }
 }
 
-/* Retention action buttons row responsive */
-.retention-action-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-@media (max-width: 600px) {
-  .retention-action-row { flex-direction: column !important; align-items: stretch !important; gap: 10px; }
-  .retention-action-row .btn, .retention-action-row button { width: 100%; justify-content: center; }
-}
-
 /* ---------- Compact Activity Card & Stage Picker Sheet ---------- */
 .activity-card-compact {
   background: #ffffff;

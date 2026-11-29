@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { estimateCompletion, isLate, orderDuration, orderWeight, queueSnapshot, type QueueOrder, type WorkLine } from './estimation';
 import { addOpenDays, intakeStartDay } from './dates';
-import { checkPhotoEligibility } from './retention';
 import { displayCode, generateCode, normalizeCode } from './code';
 import { validateServiceLines, lineFromService } from './pricing';
-import type { Order, OrderPhoto, Service } from '../data/types';
+import type { Service } from '../data/types';
 
 const settings = {
   dailyCapacity: 20,
@@ -142,24 +141,6 @@ describe('pricing validation', () => {
     const l = { ...lineFromService(premium), price: 150000 };
     expect(validateServiceLines([l], cat).warnings.length).toBe(1);
     expect(validateServiceLines([{ ...l, price: 100000 }], cat).warnings.length).toBe(0);
-  });
-});
-
-describe('photo retention', () => {
-  const settingsR = { retentionBasis: 'picked_up_or_completed' as const, retentionMonths: 6 };
-  const order = { id: 'o1', status: 'diambil', completedAt: '2026-01-10T10:00:00.000Z', pickedUpAt: '2026-01-15T10:00:00.000Z' } as Order;
-  const photo = { id: 'p1', orderId: 'o1', status: 'active' } as OrderPhoto;
-
-  it('deletes only after 6 months from pickup', () => {
-    expect(checkPhotoEligibility(photo, order, settingsR, new Date('2026-07-14T10:00:00Z')).eligible).toBe(false);
-    expect(checkPhotoEligibility(photo, order, settingsR, new Date('2026-07-15T10:00:01Z')).eligible).toBe(true);
-  });
-  it('never deletes for active orders, missing owner, or already deleted', () => {
-    const late = new Date('2030-01-01');
-    expect(checkPhotoEligibility(photo, { ...order, status: 'finishing' }, settingsR, late).eligible).toBe(false);
-    expect(checkPhotoEligibility(photo, undefined, settingsR, late).eligible).toBe(false);
-    expect(checkPhotoEligibility(photo, { ...order, id: 'other' }, settingsR, late).eligible).toBe(false);
-    expect(checkPhotoEligibility({ ...photo, status: 'deleted' }, order, settingsR, late).eligible).toBe(false);
   });
 });
 

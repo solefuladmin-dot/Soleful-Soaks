@@ -67,7 +67,9 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
   const storeAddress = rawAddress && !rawAddress.includes('Surya Kencana')
     ? rawAddress
     : 'Jl. Mampang Prapatan XV No.32';
-  const storePhone = settings?.whatsappNumber ? `Telp. ${settings.whatsappNumber}` : 'Telp. 081210043758';
+  const storePhone = settings?.whatsappNumber ? `Telp. ${settings.whatsappNumber}` : 'Telp. 081292928699';
+  const igMatch = settings?.instagramUrl?.match(/instagram\.com\/([^/?#]+)/i)?.[1];
+  const igHandle = igMatch ? `@${igMatch}` : '@soleful.soaks';
 
   const customerName = 'customerName' in order ? order.customerName : order.customerDisplayName;
   const customerPhone = 'customerPhone' in order ? order.customerPhone : '-';
@@ -303,7 +305,7 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
             <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
             <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
           </svg>
-          <span>: @solefulsoaks</span>
+          <span>: {igHandle}</span>
         </div>
       </div>
     </div>

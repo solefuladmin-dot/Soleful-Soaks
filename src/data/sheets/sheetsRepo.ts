@@ -5,6 +5,7 @@
 import type {
   Announcement,
   Customer,
+  Fragrance,
   ID,
   Order,
   OrderItem,
@@ -13,6 +14,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  Product,
   Role,
   Service,
   ServiceCategory,
@@ -241,7 +243,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
         const res = await fetch(`${this.scriptUrl}?action=readAll`);
         const json = await res.json();
         if (json && json.ok && json.data) {
-          const { orders, services, staff, announcements, settings, customers } = json.data;
+          const { orders, services, staff, announcements, settings, customers, fragrances, products } = json.data;
           const nowIso = new Date().toISOString();
 
           const parsedOrders: Order[] = Array.isArray(orders)
@@ -375,7 +377,14 @@ export class SheetsRepo extends LocalRepo implements Repo {
               closeTime: normalizeTime(rawSettings.closeTime, cur.closeTime),
               dailyCapacity: Number(rawSettings.dailyCapacity ?? cur.dailyCapacity) || cur.dailyCapacity,
               estimateHorizonDays: Number(rawSettings.estimateHorizonDays ?? cur.estimateHorizonDays) || cur.estimateHorizonDays,
-              retentionMonths: Number(rawSettings.retentionMonths ?? cur.retentionMonths) || cur.retentionMonths,
+              priceDisclaimer:
+                rawSettings.priceDisclaimer != null && String(rawSettings.priceDisclaimer).trim()
+                  ? String(rawSettings.priceDisclaimer)
+                  : cur.priceDisclaimer,
+              deliveryTerms:
+                rawSettings.deliveryTerms != null && String(rawSettings.deliveryTerms).trim()
+                  ? String(rawSettings.deliveryTerms)
+                  : cur.deliveryTerms,
               trackingRequirePhoneSuffix:
                 rawSettings.trackingRequirePhoneSuffix !== undefined
                   ? rawSettings.trackingRequirePhoneSuffix === true || rawSettings.trackingRequirePhoneSuffix === 'true'
@@ -389,6 +398,63 @@ export class SheetsRepo extends LocalRepo implements Repo {
               whatsappNumber,
             };
             this.sheetKv.set('settings', merged);
+          }
+
+          if (Array.isArray(fragrances)) {
+            const parsedFragrances: Fragrance[] = fragrances
+              .map((f: Record<string, unknown>, idx: number) => {
+                let name = String(f.name || '').trim();
+                if (name === 'Vanila Latte') name = 'Vanilla Latte';
+                if (name === 'Coffe') name = 'Coffee';
+                return {
+                  id: String(f.id || `frag-${idx}`),
+                  name,
+                  description: String(f.description || ''),
+                  active: f.active !== false && f.active !== 'false',
+                  createdAt: String(f.createdAt || nowIso),
+                  updatedAt: String(f.updatedAt || nowIso),
+                };
+              })
+              .filter((f) => f.id && f.name);
+            if (parsedFragrances.length > 0) {
+              this.sheetKv.set('fragrances', parsedFragrances);
+            } else {
+              void (async () => {
+                const localFrags = await super.listFragrances(true);
+                for (const fr of localFrags) {
+                  await this.callScript({ action: 'saveFragrance', fragrance: fr });
+                }
+              })();
+            }
+          }
+
+          if (Array.isArray(products)) {
+            const parsedProducts: Product[] = products
+              .map((p: Record<string, unknown>, idx: number) => {
+                let name = String(p.name || '').trim();
+                if (name.includes('Vanila Latte')) name = name.replace('Vanila Latte', 'Vanilla Latte');
+                if (name.endsWith(' - Coffe')) name = name.replace(/ - Coffe$/, ' - Coffee');
+                return {
+                  id: String(p.id || `prod-${idx}`),
+                  name,
+                  description: String(p.description || ''),
+                  price: Number(p.price) || 0,
+                  active: p.active !== false && p.active !== 'false',
+                  createdAt: String(p.createdAt || nowIso),
+                  updatedAt: String(p.updatedAt || nowIso),
+                };
+              })
+              .filter((p) => p.id && p.name);
+            if (parsedProducts.length > 0) {
+              this.sheetKv.set('products', parsedProducts);
+            } else {
+              void (async () => {
+                const localProds = await super.listProducts(true);
+                for (const pr of localProds) {
+                  await this.callScript({ action: 'saveProduct', product: pr });
+                }
+              })();
+            }
           }
 
           this.lastSyncAt = Date.now();
@@ -413,6 +479,14 @@ export class SheetsRepo extends LocalRepo implements Repo {
       const services = await super.listServices(true);
       for (const s of services) {
         await this.callScript({ action: 'saveService', service: s });
+      }
+      const fragrances = await super.listFragrances(true);
+      for (const f of fragrances) {
+        await this.callScript({ action: 'saveFragrance', fragrance: f });
+      }
+      const products = await super.listProducts(true);
+      for (const p of products) {
+        await this.callScript({ action: 'saveProduct', product: p });
       }
       const staff = await super.listStaff();
       for (const st of staff) {
@@ -578,6 +652,49 @@ export class SheetsRepo extends LocalRepo implements Repo {
     await super.deleteService(id);
     this.lastSyncAt = Date.now();
     void this.callScript({ action: 'delete', table: 'services', keyField: 'id', keyValue: id });
+  }
+
+  // -----------------------------------------------------------------
+  // OVERRIDES: Fragrances & Products
+  // -----------------------------------------------------------------
+  override async listFragrances(includeInactive = false): Promise<Fragrance[]> {
+    if (Date.now() - this.lastSyncAt > 15_000) {
+      void this.syncFromSheet();
+    }
+    return super.listFragrances(includeInactive);
+  }
+
+  override async saveFragrance(f: SaveInput<Fragrance>): Promise<Fragrance> {
+    const frag = await super.saveFragrance(f);
+    this.lastSyncAt = Date.now();
+    void this.callScript({ action: 'saveFragrance', fragrance: frag });
+    return frag;
+  }
+
+  override async deleteFragrance(id: ID): Promise<void> {
+    await super.deleteFragrance(id);
+    this.lastSyncAt = Date.now();
+    void this.callScript({ action: 'delete', table: 'fragrances', keyField: 'id', keyValue: id });
+  }
+
+  override async listProducts(includeInactive = false): Promise<Product[]> {
+    if (Date.now() - this.lastSyncAt > 15_000) {
+      void this.syncFromSheet();
+    }
+    return super.listProducts(includeInactive);
+  }
+
+  override async saveProduct(p: SaveInput<Product>): Promise<Product> {
+    const prod = await super.saveProduct(p);
+    this.lastSyncAt = Date.now();
+    void this.callScript({ action: 'saveProduct', product: prod });
+    return prod;
+  }
+
+  override async deleteProduct(id: ID): Promise<void> {
+    await super.deleteProduct(id);
+    this.lastSyncAt = Date.now();
+    void this.callScript({ action: 'delete', table: 'products', keyField: 'id', keyValue: id });
   }
 
   // -----------------------------------------------------------------

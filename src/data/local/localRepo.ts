@@ -11,7 +11,6 @@ import type {
   Fragrance,
   ID,
   Order,
-  OrderPhoto,
   OrderStatus,
   Product,
   PublicOrderView,
@@ -23,12 +22,8 @@ import type {
 } from '../types';
 import { ORDER_STATUSES } from '../types';
 import type {
-  CollageMeta,
   OrderInput,
   PaymentInput,
-  PhotoIntegrationStatus,
-  RetentionItem,
-  RetentionReport,
   Repo,
   SaveInput,
   TrackResult,
@@ -38,7 +33,6 @@ import type { BlobStore, KV } from './storage';
 import { generateCode, normalizeCode } from '../../lib/code';
 import { computeTotal } from '../../lib/pricing';
 import { maskName, normalizePhone } from '../../lib/format';
-import { checkPhotoEligibility } from '../../lib/retention';
 
 interface Credential {
   userId: ID;
@@ -53,8 +47,6 @@ interface Session {
 const SESSION_HOURS = 12;
 const TRACK_WINDOW_MS = 15 * 60_000;
 const TRACK_MAX_FAILURES = 10;
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 
 const uid = () => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -132,9 +124,10 @@ export class LocalRepo implements Repo {
 
   constructor(
     private kv: KV,
-    private blobs: BlobStore,
+    blobs: BlobStore,
     private clock: () => Date = () => new Date(),
   ) {
+    void blobs;
     this.ensureSeed();
     this.ensureOfficialFragrancesAndProducts();
   }
@@ -186,7 +179,7 @@ export class LocalRepo implements Repo {
     this.kv.set('settings', {
       ...defaultSettings(now),
       address: 'Jl. Mampang Prapatan XV No.32',
-      whatsappNumber: '081210043758',
+      whatsappNumber: '081292928699',
       instagramUrl: 'https://www.instagram.com/soleful.soaks?obrf=MXRsZWc0OTFwanB1bA==',
       publicHoursText: 'Senin - Sabtu: 09.00 - 18.00 WIB (Hari Libur Nasional Tutup)',
     });
@@ -195,20 +188,14 @@ export class LocalRepo implements Repo {
       SEED_SERVICES.map((s, i) => ({ ...s, active: s.active ?? true, id: `svc-seed-${i + 1}`, sortOrder: i, createdAt: now, updatedAt: now })),
     );
     this.save('products', [
-      { id: uid(), name: 'Tali Sepatu Pipih 120cm (Hitam/Putih)', price: 15000, description: 'Bahan katun premium', active: true, createdAt: now, updatedAt: now },
-      { id: uid(), name: 'Parfum Sepatu Anti-Bacterial 60ml', price: 35000, description: 'Wangi bubblegum segar tahan lama', active: true, createdAt: now, updatedAt: now }
+      { id: 'prod-seed-1', name: 'Tali Sepatu Pipih 120cm (Hitam/Putih)', price: 15000, description: 'Bahan katun premium', active: true, createdAt: now, updatedAt: now },
     ]);
-    this.save('fragrances', [
-      { id: uid(), name: 'Bubblegum Fresh', description: 'Aroma manis segar', active: true, createdAt: now, updatedAt: now },
-      { id: uid(), name: 'Roasted Coffee', description: 'Aroma kopi hangat penetral bau', active: true, createdAt: now, updatedAt: now },
-      { id: uid(), name: 'Vanilla Smooth', description: 'Aroma lembut menenangkan', active: true, createdAt: now, updatedAt: now }
-    ]);
+    this.save('fragrances', []);
 
     this.save('customers', []);
     this.save('orders', []);
     this.save('statusHistory', []);
     this.save('estimateHistory', []);
-    this.save('photos', []);
     this.save('announcements', []);
     this.save('audit', []);
     this.save('staff', []);
@@ -217,7 +204,7 @@ export class LocalRepo implements Repo {
     this.kv.set('seeded_v3', true);
     this.kv.set('seeded_v4', true);
 
-    // Sync official 5 fragrances: Orchid Breeze, Vanila Latte, Green Apple, Mandarin Orange, Coffe
+    // Sync official 5 fragrances: Orchid Breeze, Vanilla Latte, Green Apple, Mandarin Orange, Coffee
     this.ensureOfficialFragrancesAndProducts();
   }
 
@@ -227,14 +214,14 @@ export class LocalRepo implements Repo {
     const hasOfficial = currentFragrances.some((f) => f.name === 'Orchid Breeze');
     if (!hasOfficial) {
       const officialFragrances = [
-        { name: 'Orchid Breeze', desc: 'Aroma bunga anggrek segar & mewah' },
-        { name: 'Vanila Latte', desc: 'Aroma manis lembut kopi susu vanilla' },
-        { name: 'Green Apple', desc: 'Aroma apel hijau segar & renyah' },
-        { name: 'Mandarin Orange', desc: 'Aroma jeruk mandarin segar & ceria' },
-        { name: 'Coffe', desc: 'Aroma kopi hangat penetral bau membandel' },
+        { id: 'frag-seed-1', name: 'Orchid Breeze', desc: 'Aroma bunga anggrek segar & mewah' },
+        { id: 'frag-seed-2', name: 'Vanilla Latte', desc: 'Aroma manis lembut kopi susu vanilla' },
+        { id: 'frag-seed-3', name: 'Green Apple', desc: 'Aroma apel hijau segar & renyah' },
+        { id: 'frag-seed-4', name: 'Mandarin Orange', desc: 'Aroma jeruk mandarin segar & ceria' },
+        { id: 'frag-seed-5', name: 'Coffee', desc: 'Aroma kopi hangat penetral bau membandel' },
       ];
       const updatedFragrances: Fragrance[] = officialFragrances.map((f) => ({
-        id: uid(),
+        id: f.id,
         name: f.name,
         description: f.desc,
         active: true,
@@ -242,6 +229,22 @@ export class LocalRepo implements Repo {
         updatedAt: now,
       }));
       this.save('fragrances', updatedFragrances);
+    } else {
+      let fragChanged = false;
+      const fixedFragrances = currentFragrances.map((f) => {
+        if (f.name === 'Vanila Latte') {
+          fragChanged = true;
+          return { ...f, name: 'Vanilla Latte' };
+        }
+        if (f.name === 'Coffe') {
+          fragChanged = true;
+          return { ...f, name: 'Coffee' };
+        }
+        return f;
+      });
+      if (fragChanged) {
+        this.save('fragrances', fixedFragrances);
+      }
     }
 
     // Ensure retail perfume bottles are available in products catalog
@@ -250,13 +253,29 @@ export class LocalRepo implements Repo {
     if (!hasPerfumeProduct) {
       const baseProducts = currentProducts.filter((p) => !p.name.includes('Parfum Sepatu Anti-Bacterial 60ml'));
       const perfumeProducts: Product[] = [
-        { id: uid(), name: 'Parfum Sepatu 60ml - Orchid Breeze', price: 35000, description: 'Wangi anggrek segar mewah tahan lama', active: true, createdAt: now, updatedAt: now },
-        { id: uid(), name: 'Parfum Sepatu 60ml - Vanila Latte', price: 35000, description: 'Wangi lembut manis vanilla coffee', active: true, createdAt: now, updatedAt: now },
-        { id: uid(), name: 'Parfum Sepatu 60ml - Green Apple', price: 35000, description: 'Wangi segar apel hijau renyah', active: true, createdAt: now, updatedAt: now },
-        { id: uid(), name: 'Parfum Sepatu 60ml - Mandarin Orange', price: 35000, description: 'Wangi ceria segar buah jeruk mandarin', active: true, createdAt: now, updatedAt: now },
-        { id: uid(), name: 'Parfum Sepatu 60ml - Coffe', price: 35000, description: 'Wangi biji kopi hangat penetral bau', active: true, createdAt: now, updatedAt: now },
+        { id: 'prod-seed-2', name: 'Parfum Sepatu 60ml - Orchid Breeze', price: 35000, description: 'Wangi anggrek segar mewah tahan lama', active: true, createdAt: now, updatedAt: now },
+        { id: 'prod-seed-3', name: 'Parfum Sepatu 60ml - Vanilla Latte', price: 35000, description: 'Wangi lembut manis vanilla coffee', active: true, createdAt: now, updatedAt: now },
+        { id: 'prod-seed-4', name: 'Parfum Sepatu 60ml - Green Apple', price: 35000, description: 'Wangi segar apel hijau renyah', active: true, createdAt: now, updatedAt: now },
+        { id: 'prod-seed-5', name: 'Parfum Sepatu 60ml - Mandarin Orange', price: 35000, description: 'Wangi ceria segar buah jeruk mandarin', active: true, createdAt: now, updatedAt: now },
+        { id: 'prod-seed-6', name: 'Parfum Sepatu 60ml - Coffee', price: 35000, description: 'Wangi biji kopi hangat penetral bau', active: true, createdAt: now, updatedAt: now },
       ];
       this.save('products', [...baseProducts, ...perfumeProducts]);
+    } else {
+      let prodChanged = false;
+      const fixedProducts = currentProducts.map((p) => {
+        if (p.name.includes('Vanila Latte')) {
+          prodChanged = true;
+          return { ...p, name: p.name.replace('Vanila Latte', 'Vanilla Latte') };
+        }
+        if (p.name.endsWith(' - Coffe')) {
+          prodChanged = true;
+          return { ...p, name: p.name.replace(/ - Coffe$/, ' - Coffee') };
+        }
+        return p;
+      });
+      if (prodChanged) {
+        this.save('products', fixedProducts);
+      }
     }
   }
 
@@ -473,7 +492,6 @@ export class LocalRepo implements Repo {
     if (next.closedWeekdays.length >= 7) throw new Error('Minimal harus ada satu hari operasional.');
     if (!/^\d{2}:\d{2}$/.test(next.openTime) || !/^\d{2}:\d{2}$/.test(next.closeTime) || next.openTime >= next.closeTime)
       throw new Error('Jam operasional tidak valid.');
-    if (!Number.isInteger(next.retentionMonths) || next.retentionMonths < 1) throw new Error('Masa simpan foto minimal 1 bulan.');
     if (next.whatsappNumber) next.whatsappNumber = normalizePhone(next.whatsappNumber);
     this.kv.set('settings', next);
     const changed = Object.keys(patch).filter((k) => JSON.stringify((cur as never)[k]) !== JSON.stringify((patch as never)[k]));
@@ -776,8 +794,6 @@ export class LocalRepo implements Repo {
     const me = await this.requireStaff();
     const order = this.list<Order>('orders').find((o) => o.id === id);
     if (!order) throw new Error('Pesanan tidak ditemukan.');
-    const photos = this.list<OrderPhoto>('photos').filter((p) => p.orderId === id && p.status !== 'deleted');
-    if (photos.length) throw new Error('Hapus foto dokumentasi pesanan ini terlebih dahulu.');
     this.remove('orders', id);
     this.audit(me, 'order.delete', 'order', id, `Pesanan ${order.code} dihapus`, 'warning');
   }
@@ -863,135 +879,6 @@ export class LocalRepo implements Repo {
     return this.list<EstimateHistoryEntry>('estimateHistory').filter((h) => h.orderId === orderId).sort((a, b) => a.at.localeCompare(b.at));
   }
 
-  // ------------------------------------------------------------------- photos
-  photoIntegration(): PhotoIntegrationStatus {
-    return {
-      provider: 'local',
-      configured: false,
-      label: 'Google Drive belum dikonfigurasi',
-      detail:
-        'Mode demo: kolase disimpan di browser ini (IndexedDB) untuk uji coba. Upload ke Google Drive aktif setelah akun Google bisnis, Apps Script, dan Supabase dikonfigurasi (lihat docs/GOOGLE_DRIVE.md).',
-    };
-  }
-
-  async listPhotos(orderId?: ID) {
-    await this.requireStaff();
-    const rows = this.list<OrderPhoto>('photos');
-    return (orderId ? rows.filter((p) => p.orderId === orderId) : rows).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
-  }
-
-  async uploadCollage(orderId: ID, blob: Blob, meta: CollageMeta) {
-    const me = await this.requireStaff();
-    const order = this.list<Order>('orders').find((o) => o.id === orderId);
-    if (!order) throw new Error('Pesanan tidak ditemukan.');
-    if (!ALLOWED_MIME.includes(blob.type)) throw new Error('Tipe file tidak didukung.');
-    if (blob.size > MAX_PHOTO_BYTES) throw new Error('Ukuran kolase melebihi 5 MB.');
-    const id = uid();
-    const fileId = `local-${id}`;
-    try {
-      await this.blobs.put(fileId, blob);
-    } catch (e) {
-      this.audit(me, 'photo.upload', 'photo', id, `Gagal upload untuk ${order.code}: ${String(e)}`, 'error');
-      throw new Error('Gagal menyimpan foto: ' + String(e));
-    }
-    const photo: OrderPhoto = {
-      id,
-      orderId,
-      provider: 'local',
-      fileId,
-      folderId: null,
-      mimeType: blob.type,
-      sizeBytes: blob.size,
-      width: meta.width,
-      height: meta.height,
-      labels: meta.labels,
-      caption: meta.caption,
-      status: 'active',
-      uploadedAt: this.now(),
-      uploadedById: me.id,
-      uploadedByName: me.name,
-      deletedAt: null,
-      deleteNote: '',
-    };
-    const rows = this.list<OrderPhoto>('photos');
-    rows.push(photo);
-    this.save('photos', rows);
-    this.audit(me, 'photo.upload', 'photo', id, `Kolase untuk ${order.code} (${Math.round(blob.size / 1024)} KB, penyimpanan lokal)`);
-    return photo;
-  }
-
-  private async blobUrl(photo: OrderPhoto): Promise<string | null> {
-    if (photo.status !== 'active') return null;
-    const b = await this.blobs.get(photo.fileId);
-    return b ? URL.createObjectURL(b) : null;
-  }
-
-  async photoUrl(photoId: ID) {
-    await this.requireStaff();
-    const p = this.list<OrderPhoto>('photos').find((x) => x.id === photoId);
-    return p ? this.blobUrl(p) : null;
-  }
-
-  private async deletePhotoInternal(photo: OrderPhoto, note: string, actor: StaffUser | null): Promise<OrderPhoto> {
-    const rows = this.list<OrderPhoto>('photos');
-    const i = rows.findIndex((r) => r.id === photo.id);
-    try {
-      await this.blobs.delete(photo.fileId);
-      rows[i] = { ...rows[i], status: 'deleted', deletedAt: this.now(), deleteNote: note };
-      this.save('photos', rows);
-      this.audit(actor, 'photo.delete', 'photo', photo.id, `File ${photo.fileId} dihapus: ${note}`);
-    } catch (e) {
-      rows[i] = { ...rows[i], status: 'delete_failed', deleteNote: `${note} — gagal: ${String(e)}` };
-      this.save('photos', rows);
-      this.audit(actor, 'photo.delete', 'photo', photo.id, `Gagal menghapus ${photo.fileId}: ${String(e)}`, 'error');
-      throw e;
-    }
-    return rows[i];
-  }
-
-  async deletePhoto(photoId: ID, note: string) {
-    const me = await this.requireStaff();
-    const p = this.list<OrderPhoto>('photos').find((x) => x.id === photoId);
-    if (!p) throw new Error('Foto tidak ditemukan.');
-    if (p.status === 'deleted') throw new Error('Foto sudah dihapus.');
-    return this.deletePhotoInternal(p, note.trim() || 'Dihapus manual oleh pegawai', me);
-  }
-
-  async runRetention(dryRun: boolean, now: Date = this.clock()): Promise<RetentionReport> {
-    const me = await this.requireStaff();
-    const settings = await this.getSettings();
-    const orders = new Map(this.list<Order>('orders').map((o) => [o.id, o]));
-    const photos = this.list<OrderPhoto>('photos').filter((p) => p.status !== 'deleted');
-    const items: RetentionItem[] = [];
-    let deleted = 0;
-    let failed = 0;
-    for (const photo of photos) {
-      const order = orders.get(photo.orderId);
-      const r = checkPhotoEligibility(photo, order, settings, now);
-      const item: RetentionItem = {
-        photo,
-        orderCode: order?.code ?? null,
-        expiresAt: r.expiresAt?.toISOString() ?? null,
-        eligible: r.eligible,
-        reason: r.reason,
-      };
-      if (r.eligible && !dryRun) {
-        try {
-          await this.deletePhotoInternal(photo, `Retensi otomatis: kedaluwarsa ${item.expiresAt}`, me);
-          item.result = 'deleted';
-          deleted++;
-        } catch (e) {
-          item.result = 'failed';
-          item.error = String(e);
-          failed++;
-        }
-      }
-      items.push(item);
-    }
-    this.audit(me, 'photo.retention', 'photo', null, `${dryRun ? 'Simulasi' : 'Eksekusi'}: diperiksa ${photos.length}, memenuhi syarat ${items.filter((i) => i.eligible).length}, dihapus ${deleted}, gagal ${failed}`, failed ? 'error' : 'info');
-    return { ranAt: now.toISOString(), dryRun, checked: photos.length, items, deleted, failed };
-  }
-
   // ------------------------------------------------------------ announcements
   async listAnnouncements() {
     await this.requireStaff();
@@ -1067,9 +954,6 @@ export class LocalRepo implements Repo {
       .filter((h) => h.orderId === o.id)
       .sort((a, b) => a.at.localeCompare(b.at))
       .map((h) => ({ status: h.to, at: h.at }));
-    const photos = this.list<OrderPhoto>('photos')
-      .filter((p) => p.orderId === o.id)
-      .map((p) => ({ id: p.id, labels: p.labels, caption: p.caption, uploadedAt: p.uploadedAt, available: p.status === 'active' }));
     const deliveryMatch = o.internalNotes?.match(/Layanan:\s*([^|]+)/i)?.[1]?.trim();
     const deliveryInfo =
       deliveryMatch ||
@@ -1107,16 +991,7 @@ export class LocalRepo implements Repo {
       paymentMethod: o.payment.method,
       paymentStatus: o.payment.status,
       paidAt: o.payment.paidAt,
-      photos,
     };
-  }
-
-  async publicPhotoUrl(code: string, photoId: ID, phoneSuffix?: string) {
-    const settings = await this.getSettings();
-    const order = this.findTrackable(code, phoneSuffix, settings);
-    if (!order) return null;
-    const p = this.list<OrderPhoto>('photos').find((x) => x.id === photoId && x.orderId === order.id);
-    return p ? this.blobUrl(p) : null;
   }
 
   // -------------------------------------------------------------------- audit

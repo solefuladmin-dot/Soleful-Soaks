@@ -76,6 +76,15 @@ export const ServicesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const { data: dbServices, loading } = useAsync(() => repo.listServices(), []);
+  const { data: settings } = useAsync(() => repo.getSettings(), []);
+
+  const deliveryLines = useMemo(() => {
+    if (!settings?.deliveryTerms?.trim()) return null;
+    return settings.deliveryTerms
+      .split('\n')
+      .map((l) => l.replace(/^[•\-*]\s*/, '').trim())
+      .filter(Boolean);
+  }, [settings?.deliveryTerms]);
 
   const services = useMemo<ServiceItem[]>(() => {
     const list = dbServices && dbServices.length > 0 ? dbServices : SEED_SERVICES;
@@ -398,42 +407,76 @@ export const ServicesPage: React.FC = () => {
             </div>
 
             <div className="grid grid-2" style={{ gap: '8px' }}>
-              {DELIVERY_TIERS.map((tier) => (
-                <div
-                  key={tier.title}
-                  style={{
-                    background: '#f8fafc',
-                    borderRadius: '10px',
-                    padding: '8px 10px',
-                    border: '1px solid #e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <strong style={{ fontSize: '0.78rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {tier.title}
-                    </strong>
-                    <span style={{ fontSize: '0.68rem', color: '#64748b', display: 'block' }}>{tier.sub}</span>
-                  </div>
-                  <span
+              {deliveryLines ? (
+                deliveryLines.map((line, idx) => {
+                  const [titlePart, ...rest] = line.split(':');
+                  const subPart = rest.join(':').trim();
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        background: '#f8fafc',
+                        borderRadius: '10px',
+                        padding: '8px 10px',
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: '0.78rem', color: '#0f172a', display: 'block' }}>
+                          {subPart ? titlePart.trim() : line}
+                        </strong>
+                        {subPart && <span style={{ fontSize: '0.68rem', color: '#64748b', display: 'block' }}>{subPart}</span>}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                DELIVERY_TIERS.map((tier) => (
+                  <div
+                    key={tier.title}
                     style={{
-                      background: tier.badgeBg,
-                      color: tier.badgeColor,
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '999px',
-                      whiteSpace: 'nowrap',
+                      background: '#f8fafc',
+                      borderRadius: '10px',
+                      padding: '8px 10px',
+                      border: '1px solid #e2e8f0',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
                     }}
                   >
-                    {tier.fee}
-                  </span>
-                </div>
-              ))}
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: '0.78rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {tier.title}
+                      </strong>
+                      <span style={{ fontSize: '0.68rem', color: '#64748b', display: 'block' }}>{tier.sub}</span>
+                    </div>
+                    <span
+                      style={{
+                        background: tier.badgeBg,
+                        color: tier.badgeColor,
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {tier.fee}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
+            {settings?.priceDisclaimer && (
+              <p className="small muted" style={{ fontSize: '0.72rem', margin: '10px 0 0', lineHeight: 1.45 }}>
+                * {settings.priceDisclaimer}
+              </p>
+            )}
           </section>
 
         </div>
