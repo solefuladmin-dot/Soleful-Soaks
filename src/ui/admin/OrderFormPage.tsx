@@ -27,6 +27,11 @@ import {
   ChevronDownIcon,
 } from '../common/Icons';
 
+interface ShoeDetail {
+  brand: string;
+  notes: string;
+}
+
 interface SelectedServiceItem {
   id: string;
   serviceId: string;
@@ -39,6 +44,7 @@ interface SelectedServiceItem {
   qty: number;
   itemBrand?: string;
   notes: string;
+  shoeDetails: ShoeDetail[];
 }
 
 interface ServiceDef {
@@ -101,8 +107,8 @@ export const OrderFormPage: React.FC = () => {
   // Modal 1: Tambah Layanan Satuan (Image 2)
   const [activeModalSvc, setActiveModalSvc] = useState<ServiceDef | null>(null);
   const [modalQty, setModalQty] = useState(1);
-  const [modalItemBrand, setModalItemBrand] = useState('');
-  const [modalNotes, setModalNotes] = useState('');
+  const [modalShoes, setModalShoes] = useState<ShoeDetail[]>([{ brand: '', notes: '' }]);
+  const [activeShoeTab, setActiveShoeTab] = useState(0);
   const [generalShoeName, setGeneralShoeName] = useState('');
 
   // Confirmation screen options (Image 7)
@@ -132,21 +138,47 @@ export const OrderFormPage: React.FC = () => {
     setExpandedCats((prev) => ({ ...prev, [catName]: !prev[catName] }));
   };
 
+  const resizeShoes = (list: ShoeDetail[], qty: number): ShoeDetail[] =>
+    Array.from({ length: Math.max(1, qty) }, (_, i) => list[i] || { brand: '', notes: '' });
+
+  const setModalQtySafe = (nextQty: number) => {
+    const clamped = Math.max(1, nextQty);
+    setModalQty(clamped);
+    setModalShoes((prev) => resizeShoes(prev, clamped));
+    setActiveShoeTab((prev) => Math.min(prev, clamped - 1));
+  };
+
   // Open modal Tambah Layanan Satuan (Image 2)
   const handleOpenAddModal = (svc: ServiceDef) => {
     const existing = selectedItems.find((x) => x.serviceId === svc.id);
+    const qty = existing ? existing.qty : 1;
     setActiveModalSvc(svc);
-    setModalQty(existing ? existing.qty : 1);
-    setModalItemBrand(existing?.itemBrand || generalShoeName || '');
-    setModalNotes(existing ? existing.notes : '');
+    setModalQty(qty);
+    if (existing) {
+      const seedList =
+        existing.shoeDetails && existing.shoeDetails.length > 0
+          ? existing.shoeDetails
+          : [{ brand: existing.itemBrand || '', notes: existing.notes || '' }];
+      setModalShoes(resizeShoes(seedList, qty));
+    } else {
+      setModalShoes([{ brand: generalShoeName || '', notes: '' }]);
+    }
+    setActiveShoeTab(0);
   };
 
   // Save from Tambah Layanan Satuan modal into basket
   const handleSaveModalItem = () => {
     if (!activeModalSvc) return;
 
-    if (modalItemBrand.trim() && !generalShoeName.trim()) {
-      setGeneralShoeName(modalItemBrand.trim());
+    const cleanedShoes = resizeShoes(modalShoes, modalQty).map((s) => ({
+      brand: s.brand.trim(),
+      notes: s.notes.trim(),
+    }));
+    const firstBrand = cleanedShoes.find((s) => s.brand)?.brand || '';
+    const firstNote = cleanedShoes.find((s) => s.notes)?.notes || '';
+
+    if (firstBrand && !generalShoeName.trim()) {
+      setGeneralShoeName(firstBrand);
     }
 
     if (modalQty <= 0) {
@@ -165,8 +197,9 @@ export const OrderFormPage: React.FC = () => {
           durationDays: activeModalSvc.days,
           expressHours: activeModalSvc.expressHours,
           qty: modalQty,
-          itemBrand: modalItemBrand.trim(),
-          notes: modalNotes,
+          itemBrand: firstBrand,
+          notes: firstNote,
+          shoeDetails: cleanedShoes,
         };
         if (idx >= 0) {
           const next = [...prev];
@@ -194,7 +227,12 @@ export const OrderFormPage: React.FC = () => {
         .map((it) => {
           if (it.serviceId === serviceId) {
             const nextQty = it.qty + delta;
-            return nextQty > 0 ? { ...it, qty: nextQty } : null;
+            if (nextQty <= 0) return null;
+            return {
+              ...it,
+              qty: nextQty,
+              shoeDetails: resizeShoes(it.shoeDetails || [{ brand: it.itemBrand || '', notes: it.notes || '' }], nextQty),
+            };
           }
           return it;
         })
@@ -271,20 +309,41 @@ export const OrderFormPage: React.FC = () => {
       else if (ord.internalNotes?.includes('10.000')) setPickupOption('pickup_10k');
       else if (ord.internalNotes?.includes('20.000')) setPickupOption('pickup_20k');
       if (ord.services && ord.services.length > 0) {
+        const consumedItemIndices = new Set<number>();
         setSelectedItems(
-          ord.services.map((s, idx) => ({
-            id: `edit-${idx}-${s.serviceId || idx}`,
-            serviceId: s.serviceId || `svc-${idx}`,
-            category: CAT_MAP[s.category] || 'Main Services',
-            rawCategory: s.category,
-            name: s.name,
-            price: s.priceMin || s.price,
-            durationDays: s.durationMinDays || 2,
-            expressHours: s.expressHours ?? null,
-            qty: s.priceMin > 0 ? Math.max(1, Math.round(s.price / s.priceMin)) : 1,
-            itemBrand: ord.items?.[idx]?.brand || ord.brand || '',
-            notes: ord.items?.[idx]?.conditionNotes || '',
-          })),
+          ord.services.map((s, idx) => {
+            const qty = s.priceMin > 0 ? Math.max(1, Math.round(s.price / s.priceMin)) : 1;
+            const matchedShoes: ShoeDetail[] = [];
+            (ord.items || []).forEach((it, itemIdx) => {
+              if (consumedItemIndices.has(itemIdx)) return;
+              const matchesSvc =
+                it.model === s.name || it.services?.some((sv) => sv.serviceId === s.serviceId || sv.name === s.name);
+              if (matchesSvc && matchedShoes.length < qty) {
+                consumedItemIndices.add(itemIdx);
+                matchedShoes.push({
+                  brand: it.brand || '',
+                  notes: it.conditionNotes || '',
+                });
+              }
+            });
+            const fallbackBrand = ord.items?.[idx]?.brand || (ord.brand === 'Sepatu Pelanggan' ? '' : ord.brand) || '';
+            const fallbackNotes = ord.items?.[idx]?.conditionNotes || '';
+            const shoeDetails = Array.from({ length: qty }, (_, i) => matchedShoes[i] || { brand: i === 0 ? fallbackBrand : '', notes: i === 0 ? fallbackNotes : '' });
+            return {
+              id: `edit-${idx}-${s.serviceId || idx}`,
+              serviceId: s.serviceId || `svc-${idx}`,
+              category: CAT_MAP[s.category] || 'Main Services',
+              rawCategory: s.category,
+              name: s.name,
+              price: s.priceMin || s.price,
+              durationDays: s.durationMinDays || 2,
+              expressHours: s.expressHours ?? null,
+              qty,
+              itemBrand: shoeDetails.find((sh) => sh.brand)?.brand || fallbackBrand,
+              notes: shoeDetails.find((sh) => sh.notes)?.notes || fallbackNotes,
+              shoeDetails,
+            };
+          }),
         );
       }
     });
@@ -361,7 +420,43 @@ export const OrderFormPage: React.FC = () => {
       });
 
       const firstItem = selectedItems[0];
-      const primaryShoeName = generalShoeName.trim() || selectedItems.find((s) => s.itemBrand)?.itemBrand || 'Sepatu Pelanggan';
+      const primaryShoeName =
+        generalShoeName.trim() ||
+        selectedItems.flatMap((s) => s.shoeDetails || []).find((sh) => sh.brand)?.brand ||
+        selectedItems.find((s) => s.itemBrand)?.itemBrand ||
+        'Sepatu Pelanggan';
+
+      const expandedItems: Order['items'] = [];
+      let itemSeq = 1;
+      selectedItems.forEach((s) => {
+        for (let i = 0; i < s.qty; i++) {
+          const shoe = s.shoeDetails?.[i];
+          const shoeBrand = shoe?.brand?.trim() || (s.qty > 1 ? `${primaryShoeName} #${i + 1}` : primaryShoeName);
+          const shoeNotes = shoe?.notes?.trim() || extraNotes;
+          expandedItems.push({
+            id: `item-${itemSeq++}`,
+            itemType: s.category,
+            brand: shoeBrand,
+            model: s.name,
+            color: '',
+            conditionNotes: shoeNotes,
+            services: [
+              {
+                serviceId: s.serviceId,
+                name: s.name,
+                price: s.price,
+                priceMin: s.price,
+                priceMax: null,
+                category: s.rawCategory,
+                workloadWeight: 1,
+                durationMinDays: s.durationDays,
+                durationMaxDays: s.durationDays,
+                expressHours: s.expressHours ?? null,
+              },
+            ],
+          });
+        }
+      });
 
       const payload: OrderInput = {
         customer: {
@@ -369,28 +464,7 @@ export const OrderFormPage: React.FC = () => {
           name: custName,
           phone: custPhone,
         },
-        items: selectedItems.map((s, idx) => ({
-          id: `item-${idx + 1}`,
-          itemType: s.category,
-          brand: s.itemBrand || primaryShoeName,
-          model: s.name,
-          color: '',
-          conditionNotes: s.notes || extraNotes,
-          services: [
-            {
-              serviceId: s.serviceId,
-              name: s.name,
-              price: s.price * s.qty,
-              priceMin: s.price,
-              priceMax: null,
-              category: s.rawCategory,
-              workloadWeight: 1,
-              durationMinDays: s.durationDays,
-              durationMaxDays: s.durationDays,
-              expressHours: s.expressHours ?? null,
-            },
-          ],
-        })),
+        items: expandedItems,
         itemType: firstItem.category,
         brand: primaryShoeName,
         model: selectedItems.map((s) => s.name).join(', '),
@@ -797,7 +871,7 @@ export const OrderFormPage: React.FC = () => {
               >
                 <button
                   type="button"
-                  onClick={() => setModalQty(Math.max(1, modalQty - 1))}
+                  onClick={() => setModalQtySafe(modalQty - 1)}
                   style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex' }}
                 >
                   <MinusIcon size={14} color="#001b3a" />
@@ -807,7 +881,7 @@ export const OrderFormPage: React.FC = () => {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setModalQty(modalQty + 1)}
+                  onClick={() => setModalQtySafe(modalQty + 1)}
                   style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, display: 'flex' }}
                 >
                   <PlusIcon size={14} color="#001b3a" />
@@ -815,16 +889,71 @@ export const OrderFormPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Tab Pill per Sepatu (Muncul saat qty >= 2 agar bebas scroll) */}
+            {modalQty > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  overflowX: 'auto',
+                  marginBottom: '12px',
+                  paddingBottom: '4px',
+                }}
+              >
+                {Array.from({ length: modalQty }, (_, i) => {
+                  const isFilled = Boolean(modalShoes[i]?.brand.trim() || modalShoes[i]?.notes.trim());
+                  const isActive = activeShoeTab === i;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setActiveShoeTab(i)}
+                      style={{
+                        flexShrink: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '5px 12px',
+                        borderRadius: '999px',
+                        fontSize: '0.78rem',
+                        fontWeight: isActive ? 700 : 600,
+                        border: isActive ? '1.5px solid #001b3a' : '1px solid #cbd5e1',
+                        background: isActive ? '#001b3a' : '#f8fafc',
+                        color: isActive ? '#ffffff' : '#334155',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <span>Sepatu {i + 1}</span>
+                      {isFilled && (
+                        <span style={{ fontSize: '0.72rem', color: isActive ? '#86efac' : '#16a34a', fontWeight: 800 }}>
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Field: Nama / Merk Sepatu */}
             <div style={{ marginBottom: '14px' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#001b3a', marginBottom: '4px' }}>
-                Nama / Merk Sepatu
+                Nama / Merk Sepatu{modalQty > 1 ? ` #${activeShoeTab + 1}` : ''}
               </label>
               <input
                 type="text"
                 placeholder="Misalnya : Nike Air Jordan 1 / Converse 70s"
-                value={modalItemBrand}
-                onChange={(e) => setModalItemBrand(e.target.value)}
+                value={modalShoes[activeShoeTab]?.brand || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setModalShoes((prev) => {
+                    const next = resizeShoes(prev, modalQty);
+                    next[activeShoeTab] = { ...next[activeShoeTab], brand: val };
+                    return next;
+                  });
+                }}
                 style={{
                   width: '100%',
                   background: '#f8fafc',
@@ -841,13 +970,20 @@ export const OrderFormPage: React.FC = () => {
             {/* Field: Keterangan */}
             <div style={{ marginBottom: '14px' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
-                Keterangan
+                Keterangan{modalQty > 1 ? ` #${activeShoeTab + 1}` : ''}
               </label>
               <input
                 type="text"
                 placeholder="Misalnya : Upper kotor pekat, insole kuning"
-                value={modalNotes}
-                onChange={(e) => setModalNotes(e.target.value)}
+                value={modalShoes[activeShoeTab]?.notes || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setModalShoes((prev) => {
+                    const next = resizeShoes(prev, modalQty);
+                    next[activeShoeTab] = { ...next[activeShoeTab], notes: val };
+                    return next;
+                  });
+                }}
                 style={{
                   width: '100%',
                   background: '#f8fafc',
@@ -1235,17 +1371,53 @@ export const OrderFormPage: React.FC = () => {
                     <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {renderCategoryIcon(it.category, it.name)}
                     </div>
-                    <div>
+                    <div
+                      onClick={() =>
+                        handleOpenAddModal({
+                          id: it.serviceId,
+                          category: it.category,
+                          rawCategory: it.rawCategory,
+                          name: it.name,
+                          price: it.price,
+                          days: it.durationDays,
+                          expressHours: it.expressHours,
+                        })
+                      }
+                      style={{ cursor: 'pointer' }}
+                    >
                       <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0f172a' }}>
                         {it.name}
                       </strong>
-                      {it.itemBrand && (
-                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#bf2f3b', display: 'block' }}>
-                          👟 {it.itemBrand}
-                        </span>
+                      {it.qty > 1 && it.shoeDetails && it.shoeDetails.some((sh) => sh.brand || sh.notes) ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', margin: '3px 0' }}>
+                          {it.shoeDetails.map((sh, sIdx) => (
+                            <span
+                              key={sIdx}
+                              style={{
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                color: '#bf2f3b',
+                                background: '#fff1f2',
+                                border: '1px solid #fecdd3',
+                                borderRadius: '6px',
+                                padding: '1px 6px',
+                              }}
+                            >
+                              #{sIdx + 1} {sh.brand || 'Sepatu'}
+                              {sh.notes ? ` (${sh.notes})` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        it.itemBrand && (
+                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#bf2f3b', display: 'block' }}>
+                            👟 {it.itemBrand}
+                            {it.notes ? ` • ${it.notes}` : ''}
+                          </span>
+                        )
                       )}
                       <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                        {it.price.toLocaleString('id-ID')} • {it.expressHours ? `${it.expressHours} Jam` : `${it.durationDays} Hari`}
+                        {it.price.toLocaleString('id-ID')} • {it.expressHours ? `${it.expressHours} Jam` : `${it.durationDays} Hari`} • Tap untuk edit detail
                       </span>
                     </div>
                   </div>

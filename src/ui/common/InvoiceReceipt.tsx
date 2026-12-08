@@ -40,6 +40,7 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
   // Compile list of service items
   interface DisplayItem {
     header: string;
+    notes?: string;
     services: { name: string; price: number }[];
   }
 
@@ -48,8 +49,10 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
   if (order.items && order.items.length > 0) {
     order.items.forEach((it) => {
       const header = `${it.brand} ${it.model}${it.color ? ` (${it.color})` : ''}`.trim() || it.itemType || 'Sepatu';
+      const itemNote = it.conditionNotes?.trim();
       itemsToDisplay.push({
         header,
+        notes: itemNote && itemNote !== 'Kondisi standar' ? itemNote : undefined,
         services: it.services.map((s) => ({ name: s.name, price: s.price })),
       });
     });
@@ -205,6 +208,11 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
               <div style={{ fontWeight: 600, fontSize: '0.80rem', color: textColor }}>
                 {item.header}
               </div>
+              {item.notes && (
+                <div style={{ fontSize: '0.72rem', color: mutedTextColor, fontStyle: 'italic' }}>
+                  Ket: {item.notes}
+                </div>
+              )}
               {item.services.map((svc, sIdx) => (
                 <div key={sIdx} style={{ marginTop: '1px' }}>
                   <div style={{ fontSize: '0.78rem', color: mutedTextColor }}>
