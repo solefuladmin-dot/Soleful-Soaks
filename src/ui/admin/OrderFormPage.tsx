@@ -25,6 +25,7 @@ import {
   SparklesIllustration,
   ChevronRightIcon,
   ChevronDownIcon,
+  ArrowLeftIcon,
 } from '../common/Icons';
 
 interface ShoeDetail {
@@ -590,6 +591,7 @@ export const OrderFormPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
             <button
               type="button"
+              aria-label="Kembali"
               onClick={() => {
                 if (editOrderId) {
                   navigate(`/admin/orders/${editOrderId}`);
@@ -600,16 +602,20 @@ export const OrderFormPage: React.FC = () => {
                 }
               }}
               style={{
-                background: 'transparent',
-                border: 'none',
-                fontSize: '1.4rem',
-                color: '#0f172a',
+                width: '36px',
+                height: '36px',
+                borderRadius: '10px',
+                background: '#f1f5f9',
+                border: '1px solid #e2e8f0',
+                color: '#001b3a',
                 cursor: 'pointer',
-                padding: '0 4px',
-                fontWeight: 800,
+                padding: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              ←
+              <ArrowLeftIcon size={20} color="#001b3a" />
             </button>
             <h1 style={{ margin: 0, fontSize: '1.24rem', fontWeight: 800, color: '#0f172a' }}>
               {editOrderId ? 'Edit Pesanan' : 'Pilih Layanan'}
@@ -1054,23 +1060,28 @@ export const OrderFormPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '2px' }}>
             <button
               type="button"
+              aria-label="Kembali"
               onClick={() => setScreenMode('catalog')}
               style={{
-                background: 'transparent',
-                border: 'none',
-                fontSize: '1.4rem',
-                color: '#0f172a',
+                width: '36px',
+                height: '36px',
+                borderRadius: '10px',
+                background: '#f1f5f9',
+                border: '1px solid #e2e8f0',
+                color: '#001b3a',
                 cursor: 'pointer',
-                padding: '0 4px',
-                fontWeight: 800,
+                padding: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              ←
+              <ArrowLeftIcon size={20} color="#001b3a" />
             </button>
             <span style={{ fontWeight: 800, fontSize: '1.25rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
               solecare
             </span>
-            <div style={{ width: '24px' }} />
+            <div style={{ width: '36px' }} />
           </div>
 
           <h1 style={{ margin: '0 0 4px', fontSize: '1.18rem', fontWeight: 800, color: '#0f172a' }}>

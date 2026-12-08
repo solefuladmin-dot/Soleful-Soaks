@@ -16,6 +16,7 @@ import {
   ClockIcon,
   DocumentIcon,
   SneakerIllustration,
+  ArrowLeftIcon,
 } from '../common/Icons';
 
 function formatBilasDateTime(iso: string | null | undefined): string {
@@ -252,17 +253,22 @@ export const OrderDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/orders')}
+          aria-label="Kembali"
           style={{
-            background: 'transparent',
-            border: 'none',
-            fontSize: '1.3rem',
-            fontWeight: 800,
-            color: '#0f172a',
+            width: '36px',
+            height: '36px',
+            borderRadius: '10px',
+            background: '#f1f5f9',
+            border: '1px solid #e2e8f0',
+            color: '#001b3a',
             cursor: 'pointer',
-            padding: '2px 6px',
+            padding: 0,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          ←
+          <ArrowLeftIcon size={20} color="#001b3a" />
         </button>
 
         {/* Center Logo */}
@@ -284,17 +290,22 @@ export const OrderDetailPage: React.FC = () => {
             type="button"
             onClick={() => setInvoiceOpen(true)}
             title="Lihat Nota"
+            aria-label="Lihat Nota"
             style={{
-              background: 'transparent',
-              border: 'none',
-              padding: '2px',
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: '#f1f5f9',
+              border: '1px solid #e2e8f0',
+              padding: 0,
               cursor: 'pointer',
               color: '#001b3a',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            <DocumentIcon size={22} color="#001b3a" />
+            <DocumentIcon size={20} color="#001b3a" />
           </button>
         </div>
       </div>

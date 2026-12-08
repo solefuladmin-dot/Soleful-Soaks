@@ -226,7 +226,7 @@ export const AdminLayout: React.FC = () => {
           </div>
         </aside>
 
-        <main className="admin-main">
+        <main className="admin-main" style={isOrderDetail ? { paddingTop: 0 } : undefined}>
           <Outlet />
         </main>
       </div>

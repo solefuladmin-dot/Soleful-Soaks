@@ -62,18 +62,18 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '16px',
-        overflowY: 'auto',
+        padding: '24px 12px',
+        overflow: 'hidden',
       }}
     >
       <div
         className="invoice-modal-card"
         style={{
           background: '#ffffff',
-          borderRadius: '16px',
+          borderRadius: '18px',
           width: '100%',
           maxWidth: '540px',
-          maxHeight: '94vh',
+          maxHeight: '85dvh',
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
@@ -83,12 +83,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         {/* Modal Header */}
         <div
           style={{
-            padding: '14px 18px',
+            padding: '12px 16px',
             borderBottom: '1px solid #e2e8f0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             background: '#f8fafc',
+            flexShrink: 0,
           }}
         >
           <div>
@@ -119,7 +120,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         {/* Theme Selector Toggle (Versi Hitam vs Versi Warna) */}
         <div
           style={{
-            padding: '8px 18px',
+            padding: '8px 16px',
             background: '#ffffff',
             borderBottom: '1px solid #e2e8f0',
             display: 'flex',
@@ -127,6 +128,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             justifyContent: 'space-between',
             gap: '12px',
             flexWrap: 'wrap',
+            flexShrink: 0,
           }}
         >
           <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#334155' }}>
@@ -175,12 +177,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         {/* Action Bar (Print, Download PDF, WhatsApp) */}
         <div
           style={{
-            padding: '10px 18px',
+            padding: '8px 16px',
             background: '#f8fafc',
             borderBottom: '1px solid #e2e8f0',
             display: 'flex',
             gap: '8px',
             flexWrap: 'wrap',
+            flexShrink: 0,
           }}
         >
           <button
@@ -239,11 +242,15 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         {/* Scrollable Receipt Area */}
         <div
           style={{
-            padding: '20px 16px',
+            flex: 1,
+            minHeight: 0,
+            padding: '16px 12px 24px',
             overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch',
             background: '#e2e8f0',
             display: 'flex',
             justifyContent: 'center',
+            alignItems: 'flex-start',
           }}
         >
           <div

@@ -442,3 +442,9 @@ export const EmptyStateIllustration: React.FC<{ size?: number }> = ({ size = 130
     <circle cx="122" cy="94" r="2.5" fill="#94a3b8" />
   </svg>
 );
+
+export const ArrowLeftIcon: React.FC<IconProps> = ({ size = 20, color = 'currentColor', ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <polyline points="15 18 9 12 15 6" />
+  </svg>
+);
