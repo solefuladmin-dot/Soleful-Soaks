@@ -22,11 +22,6 @@ export const StaffAdminPage: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
-  const [visiblePwId, setVisiblePwId] = useState<string | null>(null);
-
-  const togglePasswordVisibility = (id: string) => {
-    setVisiblePwId((prev) => (prev === id ? null : id));
-  };
 
   const handleCopy = (text: string, id: string) => {
     void navigator.clipboard.writeText(text);
@@ -136,7 +131,7 @@ export const StaffAdminPage: React.FC = () => {
                     <tr>
                       <th>Nama Pegawai</th>
                       <th>Email (Akun Login)</th>
-                      <th>Password Aktif</th>
+                      <th>Status Keamanan</th>
                       <th>Role</th>
                       <th>Status</th>
                       <th className="right">Aksi</th>
@@ -144,9 +139,6 @@ export const StaffAdminPage: React.FC = () => {
                   </thead>
                   <tbody>
                     {filtered.map((s) => {
-                      const isPwVisible = visiblePwId === s.id;
-                      const pwDisplay = s.plainPassword || 'admin12345';
-
                       return (
                         <tr key={s.id}>
                           <td>
@@ -179,54 +171,22 @@ export const StaffAdminPage: React.FC = () => {
                             </div>
                           </td>
                           <td>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                              <span
-                                className="mono"
-                                style={{
-                                  background: isPwVisible ? '#fef3c7' : '#f1f5f9',
-                                  border: isPwVisible ? '1px solid #fde68a' : '1px solid #e2e8f0',
-                                  color: isPwVisible ? '#92400e' : '#334155',
-                                  padding: '2px 8px',
-                                  borderRadius: '6px',
-                                  fontSize: '0.84rem',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {isPwVisible ? pwDisplay : '••••••••'}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => togglePasswordVisibility(s.id)}
-                                title={isPwVisible ? 'Sembunyikan password' : 'Lihat password'}
-                                style={{
-                                  background: 'transparent',
-                                  border: 'none',
-                                  cursor: 'pointer',
-                                  fontSize: '0.85rem',
-                                  padding: '2px 4px',
-                                }}
-                              >
-                                {isPwVisible ? '🙈' : '👁️'}
-                              </button>
-                              {isPwVisible && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopy(pwDisplay, `pw-${s.id}`)}
-                                  title="Salin password"
-                                  style={{
-                                    background: '#ffffff',
-                                    border: '1px solid #cbd5e1',
-                                    borderRadius: '6px',
-                                    padding: '2px 6px',
-                                    fontSize: '0.68rem',
-                                    cursor: 'pointer',
-                                    color: '#475569',
-                                  }}
-                                >
-                                  {copiedEmail === `pw-${s.id}` ? '✓' : 'Salin'}
-                                </button>
-                              )}
-                            </div>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                background: '#ecfdf5',
+                                border: '1px solid #a7f3d0',
+                                color: '#065f46',
+                                padding: '3px 9px',
+                                borderRadius: '999px',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                              }}
+                            >
+                              🔒 Terenkripsi
+                            </span>
                           </td>
                           <td>
                             <span className="badge teal" style={{ textTransform: 'uppercase', fontSize: '0.72rem' }}>
@@ -274,9 +234,6 @@ export const StaffAdminPage: React.FC = () => {
             {/* Mobile Card View (Touch-friendly responsive) */}
             <div className="mobile-only-cards">
               {filtered.map((s) => {
-                const isPwVisible = visiblePwId === s.id;
-                const pwDisplay = s.plainPassword || 'admin12345';
-
                 return (
                   <div key={s.id} className="staff-mobile-card" style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '14px', background: '#ffffff', marginBottom: '12px' }}>
                     <div className="service-card-top" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -335,61 +292,27 @@ export const StaffAdminPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Baris Password */}
-                      <div style={{ paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
-                        <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', marginBottom: '2px' }}>
+                      {/* Baris Keamanan Password */}
+                      <div style={{ paddingTop: '8px', borderTop: '1px dashed #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
                           Password Login:
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                          <span
-                            className="mono"
-                            style={{
-                              background: isPwVisible ? '#fef3c7' : '#e2e8f0',
-                              color: isPwVisible ? '#92400e' : '#334155',
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                              fontSize: '0.84rem',
-                              fontWeight: 700,
-                              wordBreak: 'break-all',
-                            }}
-                          >
-                            {isPwVisible ? pwDisplay : '••••••••'}
-                          </span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <button
-                              type="button"
-                              onClick={() => togglePasswordVisibility(s.id)}
-                              style={{
-                                background: '#ffffff',
-                                border: '1px solid #cbd5e1',
-                                borderRadius: '6px',
-                                padding: '3px 8px',
-                                fontSize: '0.72rem',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              {isPwVisible ? '🙈 Tutup' : '👁️ Lihat'}
-                            </button>
-                            {isPwVisible && (
-                              <button
-                                type="button"
-                                onClick={() => handleCopy(pwDisplay, `pw-${s.id}`)}
-                                style={{
-                                  background: '#ffffff',
-                                  border: '1px solid #cbd5e1',
-                                  borderRadius: '6px',
-                                  padding: '3px 8px',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                  color: '#334155',
-                                }}
-                              >
-                                {copiedEmail === `pw-${s.id}` ? '✓' : 'Salin'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: '#ecfdf5',
+                            border: '1px solid #a7f3d0',
+                            color: '#065f46',
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          🔒 Terenkripsi
+                        </span>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
@@ -472,7 +395,7 @@ export const StaffAdminPage: React.FC = () => {
                   <span>Password Awal *</span>
                   <input
                     type="password"
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Minimal 8 karakter"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -542,7 +465,7 @@ export const StaffAdminPage: React.FC = () => {
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Minimal 6 karakter..."
+                      placeholder="Minimal 8 karakter..."
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       required

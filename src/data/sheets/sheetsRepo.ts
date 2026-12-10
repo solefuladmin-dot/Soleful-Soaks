@@ -36,10 +36,22 @@ import { normalizePhone } from '../../lib/format';
 
 interface SheetPayload {
   action: string;
+  token?: string;
   [key: string]: unknown;
 }
 
+interface AuthScriptResponse {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  token?: string;
+  expiresAt?: string;
+  user?: StaffUser;
+}
+
 const VALID_CATEGORIES = new Set<string>(['main', 'express', 'additional', 'other']);
+const TOKEN_KV_KEY = 'sheet_auth_token';
+const HAS_STAFF_KV_KEY = 'sheet_has_staff';
 
 export class SheetsRepo extends LocalRepo implements Repo {
   private sheetKv: KV;
@@ -51,23 +63,38 @@ export class SheetsRepo extends LocalRepo implements Repo {
     super(kv, blobs);
     this.sheetKv = kv;
     this.scriptUrl = scriptUrl;
-    void this.ensureDefaultAdmin();
-    // Initial sync in background
+    // Initial sync in background (only pulls public data when logged out)
     void this.syncFromSheet();
   }
 
-  private async callScript<T>(payload: SheetPayload): Promise<T | null> {
+  private getAuthToken(): string {
+    return this.sheetKv.get<string>(TOKEN_KV_KEY) || '';
+  }
+
+  private clearAuthSession() {
+    this.sheetKv.set(TOKEN_KV_KEY, '');
+    this.sheetKv.set('session', null);
+  }
+
+  private async callScript<T extends { ok?: boolean; error?: string } = { ok?: boolean; error?: string }>(
+    payload: SheetPayload,
+  ): Promise<T | null> {
     if (!this.scriptUrl) return null;
     try {
+      const token = this.getAuthToken();
+      const bodyPayload = token && !payload.token ? { ...payload, token } : payload;
       const res = await fetch(this.scriptUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'text/plain;charset=utf-8',
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(bodyPayload),
       });
-      const json = await res.json();
-      return json as T;
+      const json = (await res.json()) as T;
+      if (json && json.error === 'UNAUTHORIZED') {
+        this.clearAuthSession();
+      }
+      return json;
     } catch (err) {
       console.warn('Sheets API request error:', err);
       return null;
@@ -232,7 +259,9 @@ export class SheetsRepo extends LocalRepo implements Repo {
   }
 
   /**
-   * Pull all current data from Google Sheets into local cache.
+   * Pull data from Google Sheets into local cache.
+   * Uses `readAll` when authenticated with a valid server token,
+   * or `readPublic` (catalog, announcements, public settings only) for public visitors.
    */
   async syncFromSheet(): Promise<void> {
     if (!this.scriptUrl) return;
@@ -240,23 +269,29 @@ export class SheetsRepo extends LocalRepo implements Repo {
 
     this.syncPromise = (async () => {
       try {
-        const res = await fetch(`${this.scriptUrl}?action=readAll`);
-        const json = await res.json();
+        const token = this.getAuthToken();
+        const json = token
+          ? await this.callScript<{ ok?: boolean; error?: string; data?: Record<string, unknown> }>({
+              action: 'readAll',
+              token,
+            })
+          : await this.callScript<{ ok?: boolean; error?: string; data?: Record<string, unknown> }>({
+              action: 'readPublic',
+            });
+
         if (json && json.ok && json.data) {
-          const { orders, services, staff, announcements, settings, customers, fragrances, products } = json.data;
+          const { orders, services, staff, announcements, settings, customers, fragrances, products, hasStaff } = json.data;
+          if (typeof hasStaff === 'boolean') {
+            this.sheetKv.set(HAS_STAFF_KV_KEY, hasStaff);
+          }
           const nowIso = new Date().toISOString();
 
-          const parsedOrders: Order[] = Array.isArray(orders)
-            ? orders
-                .map((o: Record<string, unknown>) => this.normalizeOrderRow(o))
-                .filter((o): o is Order => o !== null)
-            : (this.sheetKv.get<Order[]>('orders') ?? []);
-
-          if (Array.isArray(orders)) {
+          if (token && Array.isArray(orders)) {
+            const parsedOrders: Order[] = orders
+              .map((o: Record<string, unknown>) => this.normalizeOrderRow(o))
+              .filter((o): o is Order => o !== null);
             this.sheetKv.set('orders', parsedOrders);
-          }
 
-          if (Array.isArray(customers) || Array.isArray(orders)) {
             const parsedCustomers: Customer[] = Array.isArray(customers)
               ? customers
                   .map((c: Record<string, unknown>, idx: number) => {
@@ -299,7 +334,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
               .filter((s) => s.id && s.name);
             if (parsedServices.length >= 10) {
               this.sheetKv.set('services', parsedServices);
-            } else {
+            } else if (token) {
               void (async () => {
                 const fullServices = await super.listServices(true);
                 for (const s of fullServices) {
@@ -309,7 +344,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
             }
           }
 
-          if (Array.isArray(staff) && staff.length > 0) {
+          if (token && Array.isArray(staff) && staff.length > 0) {
             const prevStaff = this.sheetKv.get<StaffUser[]>('staff') ?? [];
             const parsedStaff: StaffUser[] = staff
               .map((st: Record<string, unknown>) => ({
@@ -318,7 +353,6 @@ export class SheetsRepo extends LocalRepo implements Repo {
                 name: String(st.name || '').trim(),
                 role: (st.role === 'admin' ? 'admin' : 'staff') as Role,
                 active: st.active !== false && st.active !== 'false',
-                plainPassword: String(st.plainPassword || ''),
                 createdAt: String(st.createdAt || nowIso),
               }))
               .filter((st) => st.id && st.email);
@@ -418,7 +452,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
               .filter((f) => f.id && f.name);
             if (parsedFragrances.length > 0) {
               this.sheetKv.set('fragrances', parsedFragrances);
-            } else {
+            } else if (token) {
               void (async () => {
                 const localFrags = await super.listFragrances(true);
                 for (const fr of localFrags) {
@@ -447,7 +481,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
               .filter((p) => p.id && p.name);
             if (parsedProducts.length > 0) {
               this.sheetKv.set('products', parsedProducts);
-            } else {
+            } else if (token) {
               void (async () => {
                 const localProds = await super.listProducts(true);
                 for (const pr of localProds) {
@@ -461,7 +495,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('solecare:sheet-synced'));
           }
-        } else {
+        } else if (token) {
           await this.pushInitialDataToSheet();
         }
       } catch (err) {
@@ -535,23 +569,79 @@ export class SheetsRepo extends LocalRepo implements Repo {
   }
 
   // -----------------------------------------------------------------
-  // OVERRIDES: Auth
+  // OVERRIDES: Auth (Server-verified session tokens)
   // -----------------------------------------------------------------
   override async needsSetup(): Promise<boolean> {
-    const staff = this.sheetKv.get<StaffUser[]>('staff') ?? [];
-    if (staff.length === 0) {
-      await this.ensureDefaultAdmin();
+    if (this.sheetKv.get<boolean>(HAS_STAFF_KV_KEY) === undefined) {
+      await this.syncFromSheet();
     }
-    return false;
+    const hasStaff = this.sheetKv.get<boolean>(HAS_STAFF_KV_KEY);
+    if (typeof hasStaff === 'boolean') {
+      return !hasStaff;
+    }
+    const staff = this.sheetKv.get<StaffUser[]>('staff') ?? [];
+    return staff.length === 0;
+  }
+
+  override async setupFirstAdmin(input: { name: string; email: string; password: string }): Promise<StaffUser> {
+    const res = await this.callScript<AuthScriptResponse>({
+      action: 'setupFirstAdmin',
+      name: input.name,
+      email: input.email,
+      password: input.password,
+    });
+    if (res) {
+      if (!res.ok || !res.token || !res.user) {
+        throw new Error(res.message || 'Gagal membuat akun admin pertama.');
+      }
+      this.sheetKv.set(TOKEN_KV_KEY, res.token);
+      this.sheetKv.set(HAS_STAFF_KV_KEY, true);
+      this.sheetKv.set('session', { userId: res.user.id, expiresAt: res.expiresAt || new Date(Date.now() + 6 * 3600_000).toISOString() });
+      const staff = this.sheetKv.get<StaffUser[]>('staff') ?? [];
+      this.sheetKv.set('staff', [...staff.filter((s) => s.id !== res.user!.id), res.user]);
+      await this.pushInitialDataToSheet();
+      return res.user;
+    }
+    return super.setupFirstAdmin(input);
   }
 
   override async signIn(email: string, password: string): Promise<StaffUser> {
-    try {
-      return await super.signIn(email, password);
-    } catch {
+    const res = await this.callScript<AuthScriptResponse>({
+      action: 'login',
+      email,
+      password,
+    });
+    if (res) {
+      if (!res.ok || !res.token || !res.user) {
+        throw new Error(res.message || 'Email atau kata sandi salah.');
+      }
+      this.sheetKv.set(TOKEN_KV_KEY, res.token);
+      this.sheetKv.set(HAS_STAFF_KV_KEY, true);
+      this.sheetKv.set('session', {
+        userId: res.user.id,
+        expiresAt: res.expiresAt || new Date(Date.now() + 6 * 3600_000).toISOString(),
+      });
+      const prevStaff = this.sheetKv.get<StaffUser[]>('staff') ?? [];
+      const sanitizedUser: StaffUser = { ...res.user };
+      this.sheetKv.set('staff', [...prevStaff.filter((s) => s.id !== sanitizedUser.id && s.email !== sanitizedUser.email), sanitizedUser]);
       await this.syncFromSheet();
-      return super.signIn(email, password);
+      return sanitizedUser;
     }
+    return super.signIn(email, password);
+  }
+
+  override async signOut(): Promise<void> {
+    const token = this.getAuthToken();
+    if (token) {
+      void this.callScript({ action: 'logout', token });
+    }
+    this.clearAuthSession();
+    await super.signOut();
+  }
+
+  override async currentUser(): Promise<StaffUser | null> {
+    if (!this.getAuthToken()) return null;
+    return super.currentUser();
   }
 
   // -----------------------------------------------------------------
@@ -733,8 +823,13 @@ export class SheetsRepo extends LocalRepo implements Repo {
   override async createStaff(input: { name: string; email: string; password: string; role: Role }): Promise<StaffUser> {
     const user = await super.createStaff(input);
     this.lastSyncAt = Date.now();
-    void this.callScript({ action: 'saveStaff', staff: user });
-    return user;
+    const { plainPassword: _omit, ...safeStaff } = user;
+    void _omit;
+    await this.callScript({
+      action: 'saveStaff',
+      staff: { ...safeStaff, password: input.password },
+    });
+    return safeStaff;
   }
 
   override async updateStaff(
@@ -743,14 +838,19 @@ export class SheetsRepo extends LocalRepo implements Repo {
   ): Promise<StaffUser> {
     const user = await super.updateStaff(id, patch);
     this.lastSyncAt = Date.now();
-    void this.callScript({ action: 'saveStaff', staff: user });
-    return user;
+    const { plainPassword: _omit, ...safeStaff } = user;
+    void _omit;
+    await this.callScript({ action: 'saveStaff', staff: safeStaff });
+    return safeStaff;
   }
 
   override async changePassword(id: ID, newPassword: string): Promise<void> {
     await super.changePassword(id, newPassword);
     this.lastSyncAt = Date.now();
-    void this.callScript({ action: 'changeStaffPassword', id, newPassword });
+    const res = await this.callScript({ action: 'changeStaffPassword', id, newPassword });
+    if (res && !res.ok) {
+      throw new Error((res as { message?: string }).message || 'Gagal memperbarui kata sandi di server.');
+    }
   }
 
   // -----------------------------------------------------------------
@@ -801,10 +901,17 @@ export class SheetsRepo extends LocalRepo implements Repo {
   }
 
   // -----------------------------------------------------------------
-  // OVERRIDES: Public Tracking
+  // OVERRIDES: Public Tracking (Direct single-order lookup without exposing all orders)
   // -----------------------------------------------------------------
   override async trackOrder(code: string, phoneSuffix?: string): Promise<TrackResult> {
-    await this.syncFromSheet();
+    const res = await this.callScript<TrackResult>({
+      action: 'trackOrder',
+      code,
+      phoneSuffix: phoneSuffix || '',
+    });
+    if (res && typeof res.ok === 'boolean') {
+      return res;
+    }
     return super.trackOrder(code, phoneSuffix);
   }
 }
