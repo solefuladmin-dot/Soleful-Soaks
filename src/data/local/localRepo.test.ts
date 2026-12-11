@@ -84,6 +84,32 @@ describe('LocalRepo', () => {
       ).rejects.toThrow();
     });
 
+    it('updates staff name and username/email and allows sign-in with new username', async () => {
+      const kasir = await repo.createStaff({
+        name: 'Kasir Lama',
+        email: 'kasirlama@example.com',
+        password: 'password123',
+        role: 'staff',
+      });
+      await repo.createStaff({
+        name: 'Kasir Lain',
+        email: 'kasirlain',
+        password: 'password123',
+        role: 'staff',
+      });
+
+      await expect(repo.updateStaff(kasir.id, { email: 'kasirlain' })).rejects.toThrow(/sudah digunakan/);
+
+      const updated = await repo.updateStaff(kasir.id, { name: 'Kasir Baru', email: 'kasirbaru' });
+      expect(updated.name).toBe('Kasir Baru');
+      expect(updated.email).toBe('kasirbaru');
+
+      await repo.signOut();
+      const signed = await repo.signIn('kasirbaru', 'password123');
+      expect(signed.id).toBe(kasir.id);
+      expect(signed.name).toBe('Kasir Baru');
+    });
+
     it('creates order with price snapshot, payment and history', async () => {
       const o = await repo.createOrder(await draft());
       expect(o.total).toBe(35000);

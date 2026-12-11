@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { ModalPortal } from '../common/ModalPortal';
 
 export const StaffAdminPage: React.FC = () => {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, refresh } = useAuth();
   const { data: staffList, loading, reload } = useAsync(() => repo.listStaff(), []);
 
   const [search, setSearch] = useState('');
@@ -16,6 +16,12 @@ export const StaffAdminPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('staff');
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<StaffUser | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
   const [pwdTarget, setPwdTarget] = useState<StaffUser | null>(null);
@@ -64,6 +70,34 @@ export const StaffAdminPage: React.FC = () => {
       alert(`Password untuk akun "${pwdTarget.email}" (${pwdTarget.name}) berhasil diperbarui!`);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Gagal mengubah password');
+    }
+  };
+
+  const openEditModal = (s: StaffUser) => {
+    setEditTarget(s);
+    setEditName(s.name);
+    setEditEmail(s.email);
+    setEditModalOpen(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    setSavingEdit(true);
+    try {
+      await repo.updateStaff(editTarget.id, {
+        name: editName,
+        email: editEmail,
+      });
+      setEditModalOpen(false);
+      await reload();
+      if (editTarget.id === currentUser?.id) {
+        await refresh();
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Gagal memperbarui data pegawai');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -134,7 +168,7 @@ export const StaffAdminPage: React.FC = () => {
                   <thead>
                     <tr>
                       <th>Nama Pegawai</th>
-                      <th>Email (Akun Login)</th>
+                      <th>Username / Email Login</th>
                       <th>Status Keamanan</th>
                       <th>Role</th>
                       <th>Status</th>
@@ -225,6 +259,14 @@ export const StaffAdminPage: React.FC = () => {
                               <>
                                 <button
                                   type="button"
+                                  className="btn secondary sm"
+                                  style={{ marginRight: '6px' }}
+                                  onClick={() => openEditModal(s)}
+                                >
+                                  ✏️ Edit
+                                </button>
+                                <button
+                                  type="button"
                                   className="btn sm"
                                   style={{ background: '#001b3a', color: '#ffffff' }}
                                   onClick={() => {
@@ -293,7 +335,7 @@ export const StaffAdminPage: React.FC = () => {
                       {/* Baris Email */}
                       <div>
                         <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', marginBottom: '2px' }}>
-                          Email Login:
+                          Username / Email Login:
                         </span>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                           <strong className="mono" style={{ fontSize: '0.86rem', color: '#001b3a', wordBreak: 'break-all' }}>
@@ -373,7 +415,14 @@ export const StaffAdminPage: React.FC = () => {
                           </span>
                         </div>
                       ) : (
-                        <div className="service-card-actions" style={{ display: 'flex', gap: '8px' }}>
+                        <div className="service-card-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn secondary sm"
+                            onClick={() => openEditModal(s)}
+                          >
+                            ✏️ Edit
+                          </button>
                           <button
                             type="button"
                             className="btn sm"
@@ -430,10 +479,10 @@ export const StaffAdminPage: React.FC = () => {
                   />
                 </label>
                 <label className="field">
-                  <span>Email Login *</span>
+                  <span>Username / Email Login *</span>
                   <input
-                    type="email"
-                    placeholder="staf@solefulsoaks.id"
+                    type="text"
+                    placeholder="kasir1 atau staf@solefulsoaks.id"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -468,6 +517,57 @@ export const StaffAdminPage: React.FC = () => {
             </form>
           </div>
         </div>
+        </ModalPortal>
+      )}
+
+      {editModalOpen && editTarget && (
+        <ModalPortal>
+          <div className="modal-backdrop" onClick={() => !savingEdit && setEditModalOpen(false)}>
+            <div className="modal" onClick={(e) => e.stopPropagation()}>
+              <header>
+                <h3>Edit Nama &amp; Username</h3>
+                <button type="button" className="x" disabled={savingEdit} onClick={() => setEditModalOpen(false)}>
+                  ✕
+                </button>
+              </header>
+              <form onSubmit={handleSaveEdit}>
+                <div className="body stack" style={{ gap: '14px' }}>
+                  <label className="field">
+                    <span>Nama Lengkap *</span>
+                    <input
+                      type="text"
+                      placeholder="Nama pegawai"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Username / Email Login *</span>
+                    <input
+                      type="text"
+                      placeholder="kasir1 atau nama@solefulsoaks.id"
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      spellCheck={false}
+                      required
+                    />
+                    <span style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '4px' }}>
+                      Digunakan untuk masuk ke aplikasi kasir (boleh username tanpa @ maupun alamat email).
+                    </span>
+                  </label>
+                </div>
+                <footer>
+                  <button type="button" className="btn secondary" disabled={savingEdit} onClick={() => setEditModalOpen(false)}>
+                    Batal
+                  </button>
+                  <button type="submit" className="btn" disabled={savingEdit} style={{ background: '#001b3a' }}>
+                    {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                  </button>
+                </footer>
+              </form>
+            </div>
+          </div>
         </ModalPortal>
       )}
 

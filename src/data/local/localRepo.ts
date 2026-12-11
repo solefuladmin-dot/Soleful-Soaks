@@ -115,7 +115,9 @@ function validatePassword(pw: string) {
 
 function validEmail(e: string): string {
   const s = e.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new Error('Format email tidak valid.');
+  if (!s || /\s/.test(s) || s.length < 3) {
+    throw new Error('Username / email login minimal 3 karakter dan tanpa spasi.');
+  }
   return s;
 }
 
@@ -441,7 +443,7 @@ export class LocalRepo implements Repo {
     return u;
   }
 
-  async updateStaff(id: ID, patch: Partial<Pick<StaffUser, 'name' | 'role' | 'active'>>) {
+  async updateStaff(id: ID, patch: Partial<Pick<StaffUser, 'name' | 'email' | 'role' | 'active'>>) {
     const me = await this.requireStaff();
     const rows = this.list<StaffUser>('staff');
     const i = rows.findIndex((r) => r.id === id);
@@ -453,10 +455,23 @@ export class LocalRepo implements Repo {
       throw new Error('Staff tidak memiliki izin untuk memberikan role Admin.');
     }
     if (patch.active === false && id === me.id) throw new Error('Tidak dapat menonaktifkan akun sendiri.');
-    rows[i] = { ...rows[i], ...patch };
+
+    const normalizedPatch: Partial<StaffUser> = { ...patch };
+    if (patch.name !== undefined) {
+      normalizedPatch.name = req(patch.name, 'Nama wajib diisi.');
+    }
+    if (patch.email !== undefined) {
+      const cleanEmail = validEmail(patch.email);
+      if (rows.some((r) => r.id !== id && r.email === cleanEmail)) {
+        throw new Error('Username / email sudah digunakan akun lain.');
+      }
+      normalizedPatch.email = cleanEmail;
+    }
+
+    rows[i] = { ...rows[i], ...normalizedPatch };
     if (!rows.some((r) => r.active)) throw new Error('Minimal harus ada satu akun aktif.');
     this.save('staff', rows);
-    this.audit(me, 'staff.update', 'staff', id, JSON.stringify(patch));
+    this.audit(me, 'staff.update', 'staff', id, JSON.stringify(normalizedPatch));
     return rows[i];
   }
 

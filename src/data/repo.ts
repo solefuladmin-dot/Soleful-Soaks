@@ -77,7 +77,7 @@ export interface Repo {
   currentUser(): Promise<StaffUser | null>;
   listStaff(): Promise<StaffUser[]>;
   createStaff(input: { name: string; email: string; password: string; role: Role }): Promise<StaffUser>;
-  updateStaff(id: ID, patch: Partial<Pick<StaffUser, 'name' | 'role' | 'active'>>): Promise<StaffUser>;
+  updateStaff(id: ID, patch: Partial<Pick<StaffUser, 'name' | 'email' | 'role' | 'active'>>): Promise<StaffUser>;
   changePassword(id: ID, newPassword: string): Promise<void>;
 
   // --- Settings (read is public) ---

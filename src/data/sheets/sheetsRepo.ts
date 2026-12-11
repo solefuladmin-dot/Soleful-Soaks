@@ -859,13 +859,16 @@ export class SheetsRepo extends LocalRepo implements Repo {
 
   override async updateStaff(
     id: ID,
-    patch: Partial<Pick<StaffUser, 'name' | 'role' | 'active'>>,
+    patch: Partial<Pick<StaffUser, 'name' | 'email' | 'role' | 'active'>>,
   ): Promise<StaffUser> {
     const user = await super.updateStaff(id, patch);
     this.lastSyncAt = Date.now();
     const { plainPassword: _omit, ...safeStaff } = user;
     void _omit;
-    await this.callScript({ action: 'saveStaff', staff: safeStaff });
+    const res = await this.callScript({ action: 'saveStaff', staff: safeStaff });
+    if (res && !res.ok) {
+      throw new Error((res as { message?: string }).message || 'Gagal memperbarui data pegawai di server.');
+    }
     return safeStaff;
   }
 

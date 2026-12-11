@@ -68,13 +68,13 @@ export const LoginPage: React.FC = () => {
           )}
 
           <label className="field">
-            <span>Email *</span>
+            <span>Email / Username *</span>
             <input
-              type="email"
+              type="text"
               name="email"
-              autoComplete="email"
+              autoComplete="username"
               spellCheck={false}
-              placeholder="admin@solefulsoaks.id"
+              placeholder="admin@solefulsoaks.id / username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
