@@ -3,8 +3,9 @@ import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { useAsync } from '../hooks';
 import { repo } from '../../data';
 import type { OrderInput } from '../../data/repo';
-import { SEED_SERVICES } from '../../data/seed';
-import type { Order, ServiceCategory } from '../../data/types';
+import { DEFAULT_DELIVERY_OPTIONS, SEED_SERVICES } from '../../data/seed';
+import type { DeliveryOption, Order, ServiceCategory } from '../../data/types';
+import { rupiah } from '../../lib/format';
 import { InvoiceModal } from '../common/InvoiceModal';
 import { ModalPortal } from '../common/ModalPortal';
 import { useToast } from '../common/Toast';
@@ -113,8 +114,7 @@ export const OrderFormPage: React.FC = () => {
   const [generalShoeName, setGeneralShoeName] = useState('');
 
   // Confirmation screen options (Image 7)
-  type DeliveryOptionKey = 'dropoff' | 'free_pickup_min2' | 'pickup_10k' | 'pickup_20k';
-  const [pickupOption, setPickupOption] = useState<DeliveryOptionKey>('dropoff');
+  const [pickupOption, setPickupOption] = useState<string>(DEFAULT_DELIVERY_OPTIONS[0].key);
   const [pickupDropdownOpen, setPickupDropdownOpen] = useState(false);
   const [isPriority, setIsPriority] = useState(false);
   const [priorityModalOpen, setPriorityModalOpen] = useState(false);
@@ -241,48 +241,33 @@ export const OrderFormPage: React.FC = () => {
     });
   };
 
-  // Delivery Options Configuration
-  const DELIVERY_OPTIONS: {
-    key: DeliveryOptionKey;
-    title: string;
-    sub?: string;
-    extraFee: number;
-    minShoes?: number;
-  }[] = [
-    {
-      key: 'dropoff',
-      title: 'Diantar Sendiri (Drop-off)',
-      extraFee: 0,
-    },
-    {
-      key: 'free_pickup_min2',
-      title: 'Free Antar Jemput (Maks. 3KM)',
-      sub: 'Khusus pesanan minimal 2 sepatu',
-      extraFee: 0,
-      minShoes: 2,
-    },
-    {
-      key: 'pickup_10k',
-      title: 'Antar Jemput (+Rp 10.000)',
-      sub: 'Maks. 3KM, 1 Sepatu',
-      extraFee: 10000,
-    },
-    {
-      key: 'pickup_20k',
-      title: 'Antar Jemput (+Rp 20.000)',
-      extraFee: 20000,
-    },
-  ];
+  // Delivery Options Configuration (editable via Pengaturan)
+  const deliveryOptions = useMemo<DeliveryOption[]>(
+    () =>
+      settings?.deliveryOptions && settings.deliveryOptions.length > 0
+        ? settings.deliveryOptions
+        : DEFAULT_DELIVERY_OPTIONS,
+    [settings?.deliveryOptions],
+  );
 
   // Total quantity and total amount
   const totalQty = selectedItems.reduce((acc, it) => acc + it.qty, 0);
+  const activeDelivery = deliveryOptions.find((d) => d.key === pickupOption) || deliveryOptions[0];
 
-  // Auto-fallback if currently selected delivery requires >= 2 shoes but totalQty < 2
+  // Auto-fallback if currently selected option does not exist or requires more shoes than totalQty
   useEffect(() => {
-    if (pickupOption === 'free_pickup_min2' && totalQty < 2) {
-      setPickupOption('dropoff');
+    const current = deliveryOptions.find((d) => d.key === pickupOption);
+    if (!current) {
+      setPickupOption(deliveryOptions[0].key);
+      return;
     }
-  }, [totalQty, pickupOption]);
+    if (current.minShoes && totalQty < current.minShoes) {
+      const eligible = deliveryOptions.find((o) => !o.minShoes || totalQty >= o.minShoes) || deliveryOptions[0];
+      if (eligible.key !== pickupOption) {
+        setPickupOption(eligible.key);
+      }
+    }
+  }, [totalQty, pickupOption, deliveryOptions]);
 
   // Load existing order when editing
   useEffect(() => {
@@ -306,9 +291,12 @@ export const OrderFormPage: React.FC = () => {
           setEstimateEdited(true);
         }
       }
-      if (ord.internalNotes?.includes('Gratis')) setPickupOption('free_pickup_min2');
-      else if (ord.internalNotes?.includes('10.000')) setPickupOption('pickup_10k');
-      else if (ord.internalNotes?.includes('20.000')) setPickupOption('pickup_20k');
+      const matchedDelivery =
+        deliveryOptions.find((opt) => ord.internalNotes?.includes(opt.title)) ||
+        (ord.internalNotes?.includes('Gratis') ? deliveryOptions.find((o) => o.extraFee === 0 && Boolean(o.minShoes)) : undefined) ||
+        (ord.internalNotes?.includes('10.000') ? deliveryOptions.find((o) => o.extraFee === 10000) : undefined) ||
+        (ord.internalNotes?.includes('20.000') ? deliveryOptions.find((o) => o.extraFee === 20000) : undefined);
+      if (matchedDelivery) setPickupOption(matchedDelivery.key);
       if (ord.services && ord.services.length > 0) {
         const consumedItemIndices = new Set<number>();
         setSelectedItems(
@@ -352,8 +340,6 @@ export const OrderFormPage: React.FC = () => {
       active = false;
     };
   }, [editOrderId]);
-
-  const activeDelivery = DELIVERY_OPTIONS.find((d) => d.key === pickupOption) || DELIVERY_OPTIONS[0];
 
   const totalAmount = useMemo(() => {
     let sum = selectedItems.reduce((acc, it) => acc + it.price * it.qty, 0);
@@ -1196,7 +1182,7 @@ export const OrderFormPage: React.FC = () => {
                         gap: '4px',
                       }}
                     >
-                      {DELIVERY_OPTIONS.map((opt) => {
+                      {deliveryOptions.map((opt) => {
                         const isSelected = pickupOption === opt.key;
                         const isDisabled = opt.minShoes ? totalQty < opt.minShoes : false;
 
@@ -1229,11 +1215,16 @@ export const OrderFormPage: React.FC = () => {
                             }}
                           >
                             <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 <span>{opt.title}</span>
-                                {isDisabled && (
+                                {opt.extraFee > 0 && !opt.title.includes('Rp') && (
+                                  <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: '4px', background: '#fee2e2', color: '#991b1b', fontWeight: 700 }}>
+                                    +{rupiah(opt.extraFee)}
+                                  </span>
+                                )}
+                                {isDisabled && opt.minShoes && (
                                   <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: '4px', background: '#e2e8f0', color: '#64748b', fontWeight: 600 }}>
-                                    Min. 2 Sepatu
+                                    Min. {opt.minShoes} Sepatu
                                   </span>
                                 )}
                               </div>

@@ -6,6 +6,7 @@ import { SEED_SERVICES } from '../../data/seed';
 import {
   durationLabel,
   priceLabel,
+  rupiah,
   whatsappLink,
 } from '../../lib/format';
 import type { ServiceCategory } from '../../data/types';
@@ -133,6 +134,11 @@ export const HomePage: React.FC = () => {
       },
     ];
   }, [dbFragrances]);
+
+  const deliveryOptions = useMemo(() => {
+    if (!settings?.deliveryOptions || settings.deliveryOptions.length === 0) return null;
+    return settings.deliveryOptions;
+  }, [settings?.deliveryOptions]);
 
   const deliveryLines = useMemo(() => {
     if (!settings?.deliveryTerms?.trim()) return null;
@@ -552,7 +558,54 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="stack" style={{ gap: '8px' }}>
-              {deliveryLines ? (
+              {deliveryOptions ? (
+                deliveryOptions.map((opt) => {
+                  const subText = [
+                    opt.sub,
+                    opt.minShoes && !opt.sub?.toLowerCase().includes('min')
+                      ? `Min. ${opt.minShoes} pasang sepatu`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' • ');
+                  const isFree = opt.extraFee <= 0;
+                  return (
+                    <div
+                      key={opt.key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                        padding: '10px 12px',
+                        background: '#f8fafc',
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: '0.86rem', color: '#0f172a', display: 'block' }}>
+                          {opt.title}
+                        </strong>
+                        {subText && <span style={{ fontSize: '0.74rem', color: '#64748b' }}>{subText}</span>}
+                      </div>
+                      <span
+                        style={{
+                          background: isFree ? '#dcfce7' : '#fee2e2',
+                          color: isFree ? '#166534' : '#991b1b',
+                          fontSize: '0.74rem',
+                          fontWeight: 800,
+                          padding: '3px 10px',
+                          borderRadius: '999px',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {isFree ? 'Gratis' : `+${rupiah(opt.extraFee)}`}
+                      </span>
+                    </div>
+                  );
+                })
+              ) : deliveryLines ? (
                 deliveryLines.map((line, idx) => {
                   const [titlePart, ...rest] = line.split(':');
                   const subPart = rest.join(':').trim();

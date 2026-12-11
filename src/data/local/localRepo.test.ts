@@ -243,6 +243,17 @@ describe('LocalRepo', () => {
       await expect(repo.updateSettings({ closedWeekdays: [0, 1, 2, 3, 4, 5, 6] })).rejects.toThrow();
     });
 
+    it('delivery options are editable and persisted via settings', async () => {
+      const customDelivery = [
+        { key: 'dropoff', title: 'Antar Sendiri', extraFee: 0 },
+        { key: 'kurir_vip', title: 'Kurir VIP', sub: 'Maks 5KM', extraFee: 15000, minShoes: 2 },
+      ];
+      const updated = await repo.updateSettings({ deliveryOptions: customDelivery });
+      expect(updated.deliveryOptions).toEqual(customDelivery);
+      const reloaded = await repo.getSettings();
+      expect(reloaded.deliveryOptions).toEqual(customDelivery);
+    });
+
     it('public announcements respect status and dates', async () => {
       await repo.saveAnnouncement({ title: 'Draft', body: 'x', category: 'promosi', publishAt: clock.toISOString(), expiresAt: null, status: 'draft', important: false });
       await repo.saveAnnouncement({ title: 'Libur', body: 'x', category: 'libur', publishAt: clock.toISOString(), expiresAt: '2026-10-25T00:00:00.000Z', status: 'published', important: true });

@@ -225,6 +225,14 @@ export interface AuditLog {
   level: AuditLevel;
 }
 
+export interface DeliveryOption {
+  key: string;
+  title: string;
+  sub?: string;
+  extraFee: number;
+  minShoes?: number;
+}
+
 export interface Settings {
   businessName: string;
   tagline: string;
@@ -247,6 +255,8 @@ export interface Settings {
   priceDisclaimer: string;
   /** Ketentuan layanan antar-jemput yang dapat diedit dari Pengaturan. */
   deliveryTerms: string;
+  /** Daftar opsi layanan antar-jemput yang dapat diedit admin (dipakai di form kasir & publik). */
+  deliveryOptions?: DeliveryOption[];
   /** Opsional: pelanggan wajib memasukkan 4 digit terakhir nomor WA saat cek pesanan. */
   trackingRequirePhoneSuffix: boolean;
   updatedAt: ISODateTime;

@@ -4,7 +4,7 @@ import { useAsync } from '../hooks';
 import { repo } from '../../data';
 import { SEED_SERVICES } from '../../data/seed';
 import type { ServiceCategory } from '../../data/types';
-import { durationLabel, priceLabel } from '../../lib/format';
+import { durationLabel, priceLabel, rupiah } from '../../lib/format';
 import {
   SearchIcon,
   CloseIcon,
@@ -77,6 +77,11 @@ export const ServicesPage: React.FC = () => {
 
   const { data: dbServices, loading } = useAsync(() => repo.listServices(), []);
   const { data: settings } = useAsync(() => repo.getSettings(), []);
+
+  const deliveryOptions = useMemo(() => {
+    if (!settings?.deliveryOptions || settings.deliveryOptions.length === 0) return null;
+    return settings.deliveryOptions;
+  }, [settings?.deliveryOptions]);
 
   const deliveryLines = useMemo(() => {
     if (!settings?.deliveryTerms?.trim()) return null;
@@ -407,7 +412,54 @@ export const ServicesPage: React.FC = () => {
             </div>
 
             <div className="grid grid-2" style={{ gap: '8px' }}>
-              {deliveryLines ? (
+              {deliveryOptions ? (
+                deliveryOptions.map((opt) => {
+                  const subText = [
+                    opt.sub,
+                    opt.minShoes && !opt.sub?.toLowerCase().includes('min')
+                      ? `Min. ${opt.minShoes} pasang`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' • ');
+                  const isFree = opt.extraFee <= 0;
+                  return (
+                    <div
+                      key={opt.key}
+                      style={{
+                        background: '#f8fafc',
+                        borderRadius: '10px',
+                        padding: '8px 10px',
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: '0.78rem', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {opt.title}
+                        </strong>
+                        {subText && <span style={{ fontSize: '0.68rem', color: '#64748b', display: 'block' }}>{subText}</span>}
+                      </div>
+                      <span
+                        style={{
+                          background: isFree ? '#dcfce7' : '#fee2e2',
+                          color: isFree ? '#166534' : '#991b1b',
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {isFree ? 'Gratis' : `+${rupiah(opt.extraFee)}`}
+                      </span>
+                    </div>
+                  );
+                })
+              ) : deliveryLines ? (
                 deliveryLines.map((line, idx) => {
                   const [titlePart, ...rest] = line.split(':');
                   const subPart = rest.join(':').trim();

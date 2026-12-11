@@ -5,6 +5,7 @@
 import type {
   Announcement,
   Customer,
+  DeliveryOption,
   Fragrance,
   ID,
   Order,
@@ -416,6 +417,20 @@ export class SheetsRepo extends LocalRepo implements Repo {
             };
             const rawWa = rawSettings.whatsappNumber != null ? String(rawSettings.whatsappNumber).trim() : cur.whatsappNumber;
             const whatsappNumber = rawWa && rawWa.startsWith('8') ? '0' + rawWa : rawWa;
+            const parsedDeliveryOptions: DeliveryOption[] | undefined = Array.isArray(rawSettings.deliveryOptions)
+              ? rawSettings.deliveryOptions
+                  .map((item, idx) => {
+                    const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+                    const title = String(obj.title || '').trim();
+                    const key = String(obj.key || `del-${idx}`).trim();
+                    const sub = obj.sub ? String(obj.sub).trim() : undefined;
+                    const extraFee = Math.max(0, Number(obj.extraFee) || 0);
+                    const minShoesRaw = Number(obj.minShoes);
+                    const minShoes = Number.isFinite(minShoesRaw) && minShoesRaw > 0 ? Math.floor(minShoesRaw) : undefined;
+                    return { key, title, sub, extraFee, minShoes };
+                  })
+                  .filter((d) => d.key && d.title)
+              : undefined;
             const merged: Settings = {
               ...cur,
               ...(rawSettings as Partial<Settings>),
@@ -431,6 +446,10 @@ export class SheetsRepo extends LocalRepo implements Repo {
                 rawSettings.deliveryTerms != null && String(rawSettings.deliveryTerms).trim()
                   ? String(rawSettings.deliveryTerms)
                   : cur.deliveryTerms,
+              deliveryOptions:
+                parsedDeliveryOptions && parsedDeliveryOptions.length > 0
+                  ? parsedDeliveryOptions
+                  : cur.deliveryOptions,
               trackingRequirePhoneSuffix:
                 rawSettings.trackingRequirePhoneSuffix !== undefined
                   ? rawSettings.trackingRequirePhoneSuffix === true || rawSettings.trackingRequirePhoneSuffix === 'true'

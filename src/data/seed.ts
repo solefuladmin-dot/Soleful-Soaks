@@ -1,7 +1,14 @@
 // Seed data. Prices & names come from the project brief.
 // Durations and workload weights marked "ASUMSI" are safe initial defaults that
 // the business can change from the dashboard (see docs/ASUMSI.md).
-import type { Service, ServiceCategory, Settings } from './types';
+import type { DeliveryOption, Service, ServiceCategory, Settings } from './types';
+
+export const DEFAULT_DELIVERY_OPTIONS: DeliveryOption[] = [
+  { key: 'dropoff', title: 'Diantar Sendiri (Drop-off)', sub: 'Antar & ambil langsung ke workshop', extraFee: 0 },
+  { key: 'free_pickup_min2', title: 'Free Antar Jemput (Maks. 3KM)', sub: 'Khusus pesanan minimal 2 sepatu', extraFee: 0, minShoes: 2 },
+  { key: 'pickup_10k', title: 'Antar Jemput (+Rp 10.000)', sub: 'Maks. 3KM, 1 Sepatu', extraFee: 10000 },
+  { key: 'pickup_20k', title: 'Antar Jemput (+Rp 20.000)', sub: 'Jarak di atas 3KM', extraFee: 20000 },
+];
 
 type SeedService = Omit<Service, 'id' | 'createdAt' | 'updatedAt' | 'sortOrder' | 'active'> & { active?: boolean };
 
@@ -105,6 +112,7 @@ export function defaultSettings(now: string): Settings {
     priceDisclaimer: 'Harga merupakan referensi. Harga akhir dapat berubah berdasarkan kondisi barang setelah pengecekan di toko.',
     deliveryTerms:
       '• Diantar Sendiri (Drop-off): Gratis langsung ke workshop\n• Free Antar Jemput (Maks. 3KM): Gratis untuk min. 2 pasang sepatu\n• Antar Jemput 1 Pasang (Maks. 3KM): +Rp 10.000\n• Antar Jemput (> 3KM): +Rp 20.000',
+    deliveryOptions: DEFAULT_DELIVERY_OPTIONS,
     trackingRequirePhoneSuffix: false,
     updatedAt: now,
   };
