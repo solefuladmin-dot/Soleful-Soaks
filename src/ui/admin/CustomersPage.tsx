@@ -194,7 +194,7 @@ export const CustomersPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `pelanggan_solecare_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `pelanggan_soleful_soaks_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -626,7 +626,7 @@ export const CustomersPage: React.FC = () => {
         /* CUSTOMER LIST VIEW (Persis Bilas Screenshot 3)           */
         /* ======================================================== */
         <div className="stack" style={{ gap: '12px' }}>
-          {/* Top Bar: Back, solecare, XLS */}
+          {/* Top Bar: Back, Soleful Soaks!, XLS */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '2px' }}>
             <Link
               to="/admin"
@@ -641,8 +641,8 @@ export const CustomersPage: React.FC = () => {
               ←
             </Link>
 
-            <span style={{ fontWeight: 800, fontSize: '1.25rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
-              solecare
+            <span style={{ fontWeight: 800, fontSize: '1.12rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
+              Soleful Soaks!
             </span>
 
             <button

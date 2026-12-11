@@ -698,7 +698,7 @@ export const TrackOrderPage: React.FC = () => {
               Informasi Tambahan
             </strong>
             <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
-              {conditionNotesList.length > 0 ? conditionNotesList.join(' • ') : 'Kondisi standar pengerjaan Solecare.'}
+              {conditionNotesList.length > 0 ? conditionNotesList.join(' • ') : 'Kondisi standar pengerjaan Soleful Soaks!.'}
             </p>
           </div>
 

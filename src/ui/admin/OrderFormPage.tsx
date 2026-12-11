@@ -1078,8 +1078,8 @@ export const OrderFormPage: React.FC = () => {
             >
               <ArrowLeftIcon size={20} color="#001b3a" />
             </button>
-            <span style={{ fontWeight: 800, fontSize: '1.25rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
-              solecare
+            <span style={{ fontWeight: 800, fontSize: '1.12rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
+              Soleful Soaks!
             </span>
             <div style={{ width: '36px' }} />
           </div>
@@ -1868,7 +1868,7 @@ export const OrderFormPage: React.FC = () => {
         <InvoiceModal
           order={createdOrder}
           settings={settings || null}
-          cashierName="Admin Solecare"
+          cashierName="Admin Soleful Soaks!"
           onClose={() => {
             setInvoiceModalOpen(false);
             navigate(`/admin/orders/${createdOrder.id}`);

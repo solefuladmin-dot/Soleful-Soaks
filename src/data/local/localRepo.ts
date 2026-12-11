@@ -357,7 +357,7 @@ export class LocalRepo implements Repo {
     const user: StaffUser = {
       id: uid(),
       email: 'admin@solefulsoaks.id',
-      name: 'Rafi (Admin Solecare)',
+      name: 'Rafi (Admin Soleful Soaks!)',
       role: 'admin',
       active: true,
       plainPassword: 'admin12345',

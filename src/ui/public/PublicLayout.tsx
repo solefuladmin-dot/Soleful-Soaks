@@ -120,7 +120,7 @@ export const PublicLayout: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
                 <img
                   src="/solecare_logo.jpg"
-                  alt="Solecare Logo"
+                  alt="Logo Soleful Soaks!"
                   style={{ width: '36px', height: '36px', borderRadius: '8px', objectFit: 'cover' }}
                 />
                 <div>

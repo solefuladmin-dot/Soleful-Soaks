@@ -109,7 +109,7 @@ export const ReportsPage: React.FC = () => {
     const link = document.createElement('a');
     link.href = url;
     const filterSuffix = timeFilter === 'semua' ? 'semua' : timeFilter === 'minggu' ? '7hari' : '30hari';
-    link.setAttribute('download', `laporan_transaksi_solecare_${filterSuffix}_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `laporan_transaksi_soleful_soaks_${filterSuffix}_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -365,7 +365,7 @@ export const ReportsPage: React.FC = () => {
               <div className="bilas-finance-breakdown-table">
                 <div className="bilas-finance-breakdown-row">
                   <span>Staf Bertugas</span>
-                  <strong>{user?.name || 'Admin Solecare'}</strong>
+                  <strong>{user?.name || 'Admin Soleful Soaks!'}</strong>
                 </div>
                 <div className="bilas-finance-breakdown-row">
                   <span>Total Order Ditangani</span>

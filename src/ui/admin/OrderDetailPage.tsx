@@ -276,11 +276,11 @@ export const OrderDetailPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <img
             src="/logo-color.jpg"
-            alt="Solecare Logo"
+            alt="Logo Soleful Soaks!"
             style={{ width: '24px', height: '24px', borderRadius: '6px', objectFit: 'cover' }}
           />
-          <span style={{ fontWeight: 800, fontSize: '1.15rem', color: '#001b3a', letterSpacing: '-0.3px' }}>
-            solecare
+          <span style={{ fontWeight: 800, fontSize: '1.05rem', color: '#001b3a', letterSpacing: '-0.3px' }}>
+            Soleful Soaks!
           </span>
         </div>
 

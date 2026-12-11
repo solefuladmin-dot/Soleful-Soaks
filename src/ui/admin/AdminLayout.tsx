@@ -53,11 +53,11 @@ export const AdminLayout: React.FC = () => {
             <Link to="/admin" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
               <img
                 src="/logo-color.jpg"
-                alt="Solecare Logo"
+                alt="Logo Soleful Soaks!"
                 style={{ width: '28px', height: '28px', borderRadius: '7px', objectFit: 'cover' }}
               />
-              <span style={{ fontWeight: 800, fontSize: '1.28rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
-                solecare
+              <span style={{ fontWeight: 800, fontSize: '1.12rem', color: '#001b3a', letterSpacing: '-0.03em' }}>
+                Soleful Soaks!
               </span>
             </Link>
           </div>
@@ -91,7 +91,7 @@ export const AdminLayout: React.FC = () => {
           <div className="brand" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div className="brand-mark">
-                <img src="/solecare_logo.jpg" alt="Solecare Logo" />
+                <img src="/solecare_logo.jpg" alt="Logo Soleful Soaks!" />
               </div>
               <div>
                 Soleful Soaks!
