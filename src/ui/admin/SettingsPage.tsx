@@ -15,6 +15,7 @@ import {
   CloseIcon,
 } from '../common/Icons';
 import { ModalPortal } from '../common/ModalPortal';
+import { isStandaloneApp, triggerPwaInstall } from '../common/PwaInstallBanner';
 
 export const SettingsPage: React.FC = () => {
   const { user, signOut } = useAuth();
@@ -312,6 +313,41 @@ export const SettingsPage: React.FC = () => {
           </div>
           <span style={{ color: '#94a3b8', fontSize: '1.2rem' }}>›</span>
         </div>
+
+        {/* 7b. Pasang Aplikasi di HP (PWA) */}
+        {!isStandaloneApp() && (
+          <div
+            onClick={() => {
+              void triggerPwaInstall().then((res) => {
+                if (res === 'ios') {
+                  alert("Untuk memasang di iPhone/iPad: ketuk ikon Bagikan (Share) di Safari lalu pilih 'Tambah ke Layar Utama'.");
+                } else if (res === 'unavailable') {
+                  alert("Aplikasi sudah terpasang atau buka menu browser (⋮) lalu pilih 'Tambahkan ke layar utama / Install App'.");
+                }
+              });
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '14px 18px',
+              borderBottom: '1px solid #f1f5f9',
+              cursor: 'pointer',
+              color: '#0f172a',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', borderRadius: '8px', background: '#f0f4f9' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#001b3a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+                  <path d="M12 18h.01" />
+                </svg>
+              </span>
+              <strong style={{ fontSize: '0.92rem' }}>Pasang Aplikasi di HP</strong>
+            </div>
+            <span style={{ color: '#94a3b8', fontSize: '1.2rem' }}>›</span>
+          </div>
+        )}
 
         {/* 8. Keluar Akun */}
         <div

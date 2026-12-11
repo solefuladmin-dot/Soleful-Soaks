@@ -18,6 +18,7 @@ import {
   SiluetReadyPickupIcon,
   SiluetDeliveryIcon,
 } from '../common/Icons';
+import { PwaInstallBanner } from '../common/PwaInstallBanner';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -417,6 +418,8 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <PwaInstallBanner />
     </div>
   );
 };
