@@ -219,6 +219,9 @@ function handleRequest(e) {
           break;
         }
       }
+      if (!existingStaffRow && sessionUser.role !== 'admin') {
+        return jsonResponse({ ok: false, message: 'Hanya Administrator yang dapat menambah akun pegawai baru.' });
+      }
       var requestedRole = stInput.role === 'admin' ? 'admin' : 'staff';
       if (sessionUser.role !== 'admin' && ((existingStaffRow && existingStaffRow.role === 'admin') || requestedRole === 'admin')) {
         return jsonResponse({ ok: false, message: 'Staff tidak memiliki izin untuk mengubah atau menonaktifkan akun Admin.' });

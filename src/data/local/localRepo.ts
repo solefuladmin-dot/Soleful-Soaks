@@ -433,8 +433,8 @@ export class LocalRepo implements Repo {
 
   async createStaff(input: { name: string; email: string; password: string; role: Role }) {
     const me = await this.requireStaff();
-    if (me.role !== 'admin' && input.role === 'admin') {
-      throw new Error('Staff tidak memiliki izin untuk membuat akun Admin.');
+    if (me.role !== 'admin') {
+      throw new Error('Hanya Administrator yang dapat menambah akun pegawai baru.');
     }
     const u = await this.insertStaff(input);
     this.audit(me, 'staff.create', 'staff', u.id, `Akun ${u.email} dibuat`);

@@ -77,9 +77,11 @@ export const StaffAdminPage: React.FC = () => {
     <div className="stack" style={{ gap: '16px' }}>
       <div className="admin-page-header">
         <h1>Akun Pegawai</h1>
-        <button type="button" className="btn sm" onClick={() => setModalOpen(true)}>
-          + Pegawai
-        </button>
+        {isAdmin && (
+          <button type="button" className="btn sm" onClick={() => setModalOpen(true)}>
+            + Pegawai
+          </button>
+        )}
       </div>
 
       <div className="card">
@@ -405,7 +407,7 @@ export const StaffAdminPage: React.FC = () => {
         )}
       </div>
 
-      {modalOpen && (
+      {isAdmin && modalOpen && (
         <ModalPortal>
         <div className="modal-backdrop">
           <div className="modal">

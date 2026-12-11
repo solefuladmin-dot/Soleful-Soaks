@@ -79,6 +79,9 @@ describe('LocalRepo', () => {
       await expect(
         repo.createStaff({ name: 'Rogue', email: 'rogue@example.com', password: 'password123', role: 'admin' }),
       ).rejects.toThrow();
+      await expect(
+        repo.createStaff({ name: 'Baru', email: 'baru@example.com', password: 'password123', role: 'staff' }),
+      ).rejects.toThrow();
     });
 
     it('creates order with price snapshot, payment and history', async () => {
