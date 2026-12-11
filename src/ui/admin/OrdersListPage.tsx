@@ -6,7 +6,9 @@ import { repo } from '../../data';
 import { fmtDateTime, rupiah, STATUS_LABEL, displayCode, whatsappLink } from '../../lib/format';
 import { isLate } from '../../lib/estimation';
 import type { Order } from '../../data/types';
-import { WhatsAppIcon, EmptyStateIllustration } from '../common/Icons';
+import { WhatsAppIcon, EmptyStateIllustration, TrashIcon, CloseIcon } from '../common/Icons';
+import { ModalPortal } from '../common/ModalPortal';
+import { useToast } from '../common/Toast';
 
 type BilasTab =
   | 'konfirmasi'
@@ -26,13 +28,39 @@ function isPickupOrder(o: Order): boolean {
 
 export const OrdersListPage: React.FC = () => {
   const { user } = useAuth();
-  const { data: orders, loading } = useAsync(() => repo.listOrders(), []);
+  const { data: orders, loading, reload } = useAsync(() => repo.listOrders(), []);
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tabParam = (searchParams.get('tab') as BilasTab) || 'antrian';
   const [activeTab, setActiveTab] = useState<BilasTab>(tabParam);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteOrder = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await repo.deleteOrder(deleteTarget.id);
+      setDeleteTarget(null);
+      showToast({
+        title: 'Pesanan Dihapus',
+        message: 'Pesanan berhasil dihapus secara permanen',
+        type: 'success',
+      });
+      await reload();
+    } catch (err) {
+      showToast({
+        title: 'Gagal Menghapus',
+        message: err instanceof Error ? err.message : 'Gagal menghapus pesanan',
+        type: 'error',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     const nextTab = (searchParams.get('tab') as BilasTab) || 'antrian';
@@ -504,7 +532,7 @@ export const OrdersListPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Actions: WA & Detail */}
+                {/* Actions: WA, Detail & Hapus */}
                 <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                   {waUrl && (
                     <a
@@ -548,11 +576,125 @@ export const OrdersListPage: React.FC = () => {
                   >
                     Detail Pesanan →
                   </Link>
+                  <button
+                    type="button"
+                    title="Hapus Pesanan"
+                    aria-label="Hapus Pesanan"
+                    onClick={() => setDeleteTarget(o)}
+                    style={{
+                      width: '38px',
+                      background: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <TrashIcon size={16} color="#dc2626" />
+                  </button>
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Pesanan */}
+      {deleteTarget && (
+        <ModalPortal>
+          <div className="modal-backdrop" onClick={() => !deleting && setDeleteTarget(null)} style={{ zIndex: 9000 }}>
+            <div
+              className="modal-content"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: '380px', width: '92%', borderRadius: '20px', padding: '24px 20px', textAlign: 'center', position: 'relative' }}
+            >
+              <button
+                type="button"
+                aria-label="Tutup"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  right: '14px',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                }}
+              >
+                <CloseIcon size={18} color="#94a3b8" />
+              </button>
+
+              <div
+                style={{
+                  width: '54px',
+                  height: '54px',
+                  borderRadius: '50%',
+                  background: '#fef2f2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 14px',
+                  color: '#dc2626',
+                }}
+              >
+                <TrashIcon size={24} color="#dc2626" />
+              </div>
+
+              <strong style={{ fontSize: '1.08rem', color: '#0f172a', display: 'block', marginBottom: '8px' }}>
+                Hapus Pesanan?
+              </strong>
+              <p style={{ fontSize: '0.86rem', color: '#64748b', margin: '0 0 20px', lineHeight: 1.5 }}>
+                Apakah Anda yakin ingin menghapus pesanan <strong>{displayCode(deleteTarget.code)}</strong> ({deleteTarget.customerName}) secara permanen?
+              </p>
+
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                  style={{
+                    flex: 1,
+                    background: '#f1f5f9',
+                    border: 'none',
+                    color: '#475569',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    fontWeight: 700,
+                    fontSize: '0.88rem',
+                    cursor: deleting ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => void handleDeleteOrder()}
+                  style={{
+                    flex: 1,
+                    background: '#dc2626',
+                    border: 'none',
+                    color: '#ffffff',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    fontWeight: 800,
+                    fontSize: '0.88rem',
+                    cursor: deleting ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.3)',
+                  }}
+                >
+                  {deleting ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );

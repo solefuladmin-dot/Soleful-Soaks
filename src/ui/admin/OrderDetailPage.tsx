@@ -17,6 +17,7 @@ import {
   DocumentIcon,
   SneakerIllustration,
   ArrowLeftIcon,
+  TrashIcon,
 } from '../common/Icons';
 
 function formatBilasDateTime(iso: string | null | undefined): string {
@@ -150,13 +151,13 @@ export const OrderDetailPage: React.FC = () => {
       await repo.deleteOrder(id);
       setCancelModalOpen(false);
       showToast({
-        title: 'Transaksi Dibatalkan',
-        message: 'Transaksi berhasil dibatalkan & dihapus',
+        title: 'Pesanan Dihapus',
+        message: 'Pesanan berhasil dihapus secara permanen',
         type: 'success',
       });
       navigate('/admin/orders');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Gagal membatalkan transaksi');
+      alert(err instanceof Error ? err.message : 'Gagal menghapus pesanan');
     } finally {
       setUpdatingStatus(false);
     }
@@ -283,8 +284,8 @@ export const OrderDetailPage: React.FC = () => {
           </span>
         </div>
 
-        {/* Right Action Icons: Nota & Print */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        {/* Right Action Icons: Nota & Hapus */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {/* Nota View Icon */}
           <button
             type="button"
@@ -306,6 +307,29 @@ export const OrderDetailPage: React.FC = () => {
             }}
           >
             <DocumentIcon size={20} color="#001b3a" />
+          </button>
+
+          {/* Delete Order Icon */}
+          <button
+            type="button"
+            onClick={() => setCancelModalOpen(true)}
+            title="Hapus Pesanan"
+            aria-label="Hapus Pesanan"
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              padding: 0,
+              cursor: 'pointer',
+              color: '#dc2626',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <TrashIcon size={18} color="#dc2626" />
           </button>
         </div>
       </div>
@@ -894,11 +918,11 @@ export const OrderDetailPage: React.FC = () => {
       {/* 10. STICKY BOTTOM ACTIONS (Persis Foto Bilas Image 4)    */}
       {/* ======================================================== */}
       <div className="order-detail-action-bar">
-        {/* BATAL BUTTON */}
+        {/* HAPUS BUTTON */}
         <button
           type="button"
           onClick={() => setCancelModalOpen(true)}
-          disabled={updatingStatus || order.status === 'diambil'}
+          disabled={updatingStatus}
           className="order-detail-action-btn"
           style={{
             flex: 1,
@@ -907,7 +931,7 @@ export const OrderDetailPage: React.FC = () => {
             color: '#bf2f3b',
           }}
         >
-          BATAL
+          HAPUS
         </button>
 
         {/* SELESAIKAN PROSES BUTTON */}
@@ -1166,17 +1190,17 @@ export const OrderDetailPage: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   margin: '0 auto 14px',
-                  color: '#bf2f3b',
+                  color: '#dc2626',
                 }}
               >
-                <CloseIcon size={26} color="#bf2f3b" />
+                <TrashIcon size={24} color="#dc2626" />
               </div>
 
               <strong style={{ fontSize: '1.08rem', color: '#0f172a', display: 'block', marginBottom: '8px' }}>
-                Batalkan Transaksi?
+                Hapus Pesanan?
               </strong>
               <p style={{ fontSize: '0.86rem', color: '#64748b', margin: '0 0 20px', lineHeight: 1.5 }}>
-                Apakah Anda yakin ingin membatalkan transaksi kode <strong>{displayCode(order.code)}</strong> ({order.customerName})?
+                Apakah Anda yakin ingin menghapus pesanan kode <strong>{displayCode(order.code)}</strong> ({order.customerName}) secara permanen?
               </p>
 
               <div style={{ display: 'flex', gap: '10px' }}>
@@ -1195,7 +1219,7 @@ export const OrderDetailPage: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  Kembali
+                  Batal
                 </button>
                 <button
                   type="button"
@@ -1203,7 +1227,7 @@ export const OrderDetailPage: React.FC = () => {
                   onClick={() => void executeCancelOrder()}
                   style={{
                     flex: 1,
-                    background: '#bf2f3b',
+                    background: '#dc2626',
                     border: 'none',
                     color: '#ffffff',
                     borderRadius: '12px',
@@ -1211,10 +1235,10 @@ export const OrderDetailPage: React.FC = () => {
                     fontWeight: 800,
                     fontSize: '0.88rem',
                     cursor: updatingStatus ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 4px 12px rgba(191, 47, 59, 0.3)',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.3)',
                   }}
                 >
-                  {updatingStatus ? 'Membatalkan...' : 'Ya, Batalkan'}
+                  {updatingStatus ? 'Menghapus...' : 'Ya, Hapus'}
                 </button>
               </div>
             </div>
