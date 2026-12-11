@@ -38,6 +38,19 @@ export const OrdersListPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [loadingFullHistory, setLoadingFullHistory] = useState(false);
+
+  const hasArchived = Boolean(repo.hasArchivedOrders?.());
+  const handleLoadFullHistory = async () => {
+    if (!repo.loadFullOrderHistory) return;
+    setLoadingFullHistory(true);
+    try {
+      await repo.loadFullOrderHistory();
+      await reload();
+    } finally {
+      setLoadingFullHistory(false);
+    }
+  };
 
   const handleDeleteOrder = async () => {
     if (!deleteTarget) return;
@@ -440,6 +453,33 @@ export const OrdersListPage: React.FC = () => {
       </div>
 
       {/* 3. Orders Content / Empty State Persis Bilas Screenshot */}
+      {activeTab === 'semua' && hasArchived && (
+        <div
+          style={{
+            padding: '10px 12px',
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: '10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: '0.76rem', color: '#475569' }}>
+            Menampilkan pesanan aktif &amp; riwayat 90 hari terakhir agar tetap cepat.
+          </span>
+          <button
+            type="button"
+            className="btn secondary sm"
+            disabled={loadingFullHistory}
+            onClick={() => void handleLoadFullHistory()}
+          >
+            {loadingFullHistory ? 'Memuat...' : 'Muat Semua Riwayat'}
+          </button>
+        </div>
+      )}
       {loading ? (
         <div style={{ textAlign: 'center', padding: '60px 16px', color: '#64748b' }}>
           Memuat pesanan...

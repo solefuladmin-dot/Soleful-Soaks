@@ -7,9 +7,22 @@ import { isLate } from '../../lib/estimation';
 
 export const ReportsPage: React.FC = () => {
   const { user } = useAuth();
-  const { data: rawOrders } = useAsync(() => repo.listOrders(), []);
+  const { data: rawOrders, reload } = useAsync(() => repo.listOrders(), []);
   const [expandedSection, setExpandedSection] = useState<string | null>('ringkasan');
   const [timeFilter, setTimeFilter] = useState<'semua' | 'minggu' | 'bulan'>('semua');
+  const [loadingFullHistory, setLoadingFullHistory] = useState(false);
+
+  const hasArchived = Boolean(repo.hasArchivedOrders?.());
+  const handleLoadFullHistory = async () => {
+    if (!repo.loadFullOrderHistory) return;
+    setLoadingFullHistory(true);
+    try {
+      await repo.loadFullOrderHistory();
+      await reload();
+    } finally {
+      setLoadingFullHistory(false);
+    }
+  };
 
   const now = new Date();
 
@@ -194,6 +207,35 @@ export const ReportsPage: React.FC = () => {
             1 Bulan
           </button>
         </div>
+
+        {hasArchived && (
+          <div
+            style={{
+              marginTop: '10px',
+              padding: '10px 12px',
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: '0.76rem', color: '#475569' }}>
+              Menampilkan pesanan aktif &amp; riwayat 90 hari terakhir agar tetap cepat.
+            </span>
+            <button
+              type="button"
+              className="btn secondary sm"
+              disabled={loadingFullHistory}
+              onClick={() => void handleLoadFullHistory()}
+            >
+              {loadingFullHistory ? 'Memuat...' : 'Muat Semua Riwayat'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Top Card: Ringkasan Outlet (Persis Bilas Screenshot) */}

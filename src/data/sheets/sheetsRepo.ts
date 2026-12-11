@@ -52,12 +52,15 @@ interface AuthScriptResponse {
 const VALID_CATEGORIES = new Set<string>(['main', 'express', 'additional', 'other']);
 const TOKEN_KV_KEY = 'sheet_auth_token';
 const HAS_STAFF_KV_KEY = 'sheet_has_staff';
+const SYNC_INTERVAL_MS = 45_000;
 
 export class SheetsRepo extends LocalRepo implements Repo {
   private sheetKv: KV;
   private scriptUrl: string;
   private syncPromise: Promise<void> | null = null;
   private lastSyncAt = 0;
+  private fullHistoryLoaded = false;
+  private archivedOrdersAvailable = false;
 
   constructor(kv: KV, blobs: BlobStore, scriptUrl: string) {
     super(kv, blobs);
@@ -263,9 +266,11 @@ export class SheetsRepo extends LocalRepo implements Repo {
    * Uses `readAll` when authenticated with a valid server token,
    * or `readPublic` (catalog, announcements, public settings only) for public visitors.
    */
-  async syncFromSheet(): Promise<void> {
+  async syncFromSheet(opts?: { includeAllOrders?: boolean }): Promise<void> {
     if (!this.scriptUrl) return;
     if (this.syncPromise) return this.syncPromise;
+
+    const wantAll = Boolean(opts?.includeAllOrders || this.fullHistoryLoaded);
 
     this.syncPromise = (async () => {
       try {
@@ -274,15 +279,22 @@ export class SheetsRepo extends LocalRepo implements Repo {
           ? await this.callScript<{ ok?: boolean; error?: string; data?: Record<string, unknown> }>({
               action: 'readAll',
               token,
+              includeAllOrders: wantAll,
             })
           : await this.callScript<{ ok?: boolean; error?: string; data?: Record<string, unknown> }>({
               action: 'readPublic',
             });
 
         if (json && json.ok && json.data) {
-          const { orders, services, staff, announcements, settings, customers, fragrances, products, hasStaff } = json.data;
+          const { orders, services, staff, announcements, settings, customers, fragrances, products, hasStaff, hasArchivedOrders } = json.data;
           if (typeof hasStaff === 'boolean') {
             this.sheetKv.set(HAS_STAFF_KV_KEY, hasStaff);
+          }
+          if (wantAll) {
+            this.fullHistoryLoaded = true;
+            this.archivedOrdersAvailable = false;
+          } else if (typeof hasArchivedOrders === 'boolean') {
+            this.archivedOrdersAvailable = hasArchivedOrders;
           }
           const nowIso = new Date().toISOString();
 
@@ -644,11 +656,24 @@ export class SheetsRepo extends LocalRepo implements Repo {
     return super.currentUser();
   }
 
+  hasArchivedOrders(): boolean {
+    return this.archivedOrdersAvailable;
+  }
+
+  async loadFullOrderHistory(): Promise<void> {
+    this.fullHistoryLoaded = true;
+    this.archivedOrdersAvailable = false;
+    if (this.syncPromise) {
+      await this.syncPromise;
+    }
+    await this.syncFromSheet({ includeAllOrders: true });
+  }
+
   // -----------------------------------------------------------------
   // OVERRIDES: Orders
   // -----------------------------------------------------------------
   override async listOrders(): Promise<Order[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listOrders();
@@ -725,7 +750,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
   // OVERRIDES: Services
   // -----------------------------------------------------------------
   override async listServices(includeInactive = false): Promise<Service[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listServices(includeInactive);
@@ -748,7 +773,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
   // OVERRIDES: Fragrances & Products
   // -----------------------------------------------------------------
   override async listFragrances(includeInactive = false): Promise<Fragrance[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listFragrances(includeInactive);
@@ -768,7 +793,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
   }
 
   override async listProducts(includeInactive = false): Promise<Product[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listProducts(includeInactive);
@@ -791,7 +816,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
   // OVERRIDES: Customers
   // -----------------------------------------------------------------
   override async listCustomers(): Promise<Customer[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listCustomers();
@@ -814,7 +839,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
   // OVERRIDES: Staff & Password
   // -----------------------------------------------------------------
   override async listStaff(): Promise<StaffUser[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listStaff();
@@ -857,14 +882,14 @@ export class SheetsRepo extends LocalRepo implements Repo {
   // OVERRIDES: Announcements
   // -----------------------------------------------------------------
   override async listAnnouncements(): Promise<Announcement[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listAnnouncements();
   }
 
   override async listPublicAnnouncements(): Promise<Announcement[]> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.listPublicAnnouncements();
@@ -887,7 +912,7 @@ export class SheetsRepo extends LocalRepo implements Repo {
   // OVERRIDES: Settings
   // -----------------------------------------------------------------
   override async getSettings(): Promise<Settings> {
-    if (Date.now() - this.lastSyncAt > 15_000) {
+    if (Date.now() - this.lastSyncAt > SYNC_INTERVAL_MS) {
       void this.syncFromSheet();
     }
     return super.getSettings();

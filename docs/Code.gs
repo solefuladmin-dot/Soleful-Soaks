@@ -121,10 +121,43 @@ function handleRequest(e) {
     }
 
     // 7. Ambil semua data dashboard (staff selalu disanitasi tanpa password/hash)
+    // Secara default mengembalikan semua pesanan aktif + riwayat 90 hari terakhir agar tetap ringan
     if (action === 'readAll') {
       var staffSanitized = getSheetData(ss, 'staff').map(sanitizeStaff);
+      var includeAllOrders = payload && (payload.includeAllOrders === true || payload.includeAllOrders === 'true');
+      var allOrders = getSheetData(ss, 'orders');
+      var ordersResult = allOrders;
+      var hasArchivedOrders = false;
+
+      if (!includeAllOrders && allOrders.length > 0) {
+        var cutoffMs = new Date().getTime() - 90 * 24 * 60 * 60 * 1000;
+        ordersResult = [];
+        for (var oi = 0; oi < allOrders.length; oi++) {
+          var row = allOrders[oi];
+          var rawObj = row._rawJson && typeof row._rawJson === 'object' ? row._rawJson : null;
+          var st = String((rawObj && rawObj.status) || row['Status Pengerjaan'] || row.status || '').toLowerCase();
+          if (st !== 'diambil') {
+            ordersResult.push(row);
+            continue;
+          }
+          var tsStr =
+            (rawObj && (rawObj.pickedUpAt || rawObj.updatedAt || rawObj.createdAt || rawObj.receivedAt)) ||
+            row.updatedAt ||
+            row.createdAt ||
+            '';
+          var tsMs = tsStr ? Date.parse(tsStr) : NaN;
+          if (isNaN(tsMs) || tsMs >= cutoffMs) {
+            ordersResult.push(row);
+          } else {
+            hasArchivedOrders = true;
+          }
+        }
+      }
+
       var data = {
-        orders: getSheetData(ss, 'orders'),
+        orders: ordersResult,
+        hasArchivedOrders: hasArchivedOrders,
+        totalOrdersCount: allOrders.length,
         services: getSheetData(ss, 'services'),
         staff: staffSanitized,
         announcements: getSheetData(ss, 'announcements'),

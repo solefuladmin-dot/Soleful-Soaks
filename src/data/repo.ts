@@ -102,6 +102,8 @@ export interface Repo {
 
   // --- Orders ---
   listOrders(): Promise<Order[]>;
+  loadFullOrderHistory?(): Promise<void>;
+  hasArchivedOrders?(): boolean;
   getOrder(id: ID): Promise<Order | null>;
   createOrder(input: OrderInput): Promise<Order>;
   updateOrder(id: ID, input: OrderInput): Promise<Order>;
