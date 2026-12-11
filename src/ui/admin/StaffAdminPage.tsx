@@ -32,7 +32,7 @@ export const StaffAdminPage: React.FC = () => {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await repo.createStaff({ name, email, password, role });
+      await repo.createStaff({ name, email, password, role: isAdmin ? role : 'staff' });
       setModalOpen(false);
       setName('');
       setEmail('');
@@ -42,6 +42,8 @@ export const StaffAdminPage: React.FC = () => {
       alert(err instanceof Error ? err.message : 'Gagal membuat akun');
     }
   };
+
+  const isAdmin = currentUser?.role === 'admin';
 
   const handleToggleActive = async (s: StaffUser) => {
     try {
@@ -139,6 +141,7 @@ export const StaffAdminPage: React.FC = () => {
                   </thead>
                   <tbody>
                     {filtered.map((s) => {
+                      const isProtectedAdmin = !isAdmin && s.role === 'admin';
                       return (
                         <tr key={s.id}>
                           <td>
@@ -199,28 +202,49 @@ export const StaffAdminPage: React.FC = () => {
                             </span>
                           </td>
                           <td className="right">
-                            <button
-                              type="button"
-                              className="btn sm"
-                              style={{ background: '#001b3a', color: '#ffffff' }}
-                              onClick={() => {
-                                setPwdTarget(s);
-                                setPwdModalOpen(true);
-                                setNewPassword('');
-                                setShowPassword(false);
-                              }}
-                            >
-                              🔑 Ganti Password
-                            </button>
-                            {s.id !== currentUser?.id && (
-                              <button
-                                type="button"
-                                className={`btn ${s.active ? 'danger' : 'secondary'} sm`}
-                                style={{ marginLeft: '6px' }}
-                                onClick={() => void handleToggleActive(s)}
+                            {isProtectedAdmin ? (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  background: '#f1f5f9',
+                                  border: '1px solid #cbd5e1',
+                                  color: '#475569',
+                                  padding: '4px 10px',
+                                  borderRadius: '8px',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                }}
                               >
-                                {s.active ? 'Nonaktifkan' : 'Aktifkan'}
-                              </button>
+                                🔒 Akun Admin
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn sm"
+                                  style={{ background: '#001b3a', color: '#ffffff' }}
+                                  onClick={() => {
+                                    setPwdTarget(s);
+                                    setPwdModalOpen(true);
+                                    setNewPassword('');
+                                    setShowPassword(false);
+                                  }}
+                                >
+                                  🔑 Ganti Password
+                                </button>
+                                {s.id !== currentUser?.id && (
+                                  <button
+                                    type="button"
+                                    className={`btn ${s.active ? 'danger' : 'secondary'} sm`}
+                                    style={{ marginLeft: '6px' }}
+                                    onClick={() => void handleToggleActive(s)}
+                                  >
+                                    {s.active ? 'Nonaktifkan' : 'Aktifkan'}
+                                  </button>
+                                )}
+                              </>
                             )}
                           </td>
                         </tr>
@@ -234,6 +258,7 @@ export const StaffAdminPage: React.FC = () => {
             {/* Mobile Card View (Touch-friendly responsive) */}
             <div className="mobile-only-cards">
               {filtered.map((s) => {
+                const isProtectedAdmin = !isAdmin && s.role === 'admin';
                 return (
                   <div key={s.id} className="staff-mobile-card" style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '14px', background: '#ffffff', marginBottom: '12px' }}>
                     <div className="service-card-top" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -326,30 +351,51 @@ export const StaffAdminPage: React.FC = () => {
                     </div>
 
                     <div className="service-card-footer" style={{ marginTop: '10px' }}>
-                      <div className="service-card-actions" style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          type="button"
-                          className="btn sm"
-                          style={{ flex: 1, background: '#001b3a', color: '#ffffff', justifyContent: 'center' }}
-                          onClick={() => {
-                            setPwdTarget(s);
-                            setPwdModalOpen(true);
-                            setNewPassword('');
-                            setShowPassword(false);
-                          }}
-                        >
-                          🔑 Ganti Password
-                        </button>
-                        {s.id !== currentUser?.id && (
+                      {isProtectedAdmin ? (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              background: '#f1f5f9',
+                              border: '1px solid #cbd5e1',
+                              color: '#475569',
+                              padding: '5px 12px',
+                              borderRadius: '8px',
+                              fontSize: '0.76rem',
+                              fontWeight: 700,
+                            }}
+                          >
+                            🔒 Akun Admin (Terlindungi)
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="service-card-actions" style={{ display: 'flex', gap: '8px' }}>
                           <button
                             type="button"
-                            className={`btn ${s.active ? 'danger' : 'secondary'} sm`}
-                            onClick={() => void handleToggleActive(s)}
+                            className="btn sm"
+                            style={{ flex: 1, background: '#001b3a', color: '#ffffff', justifyContent: 'center' }}
+                            onClick={() => {
+                              setPwdTarget(s);
+                              setPwdModalOpen(true);
+                              setNewPassword('');
+                              setShowPassword(false);
+                            }}
                           >
-                            {s.active ? 'Nonaktifkan' : 'Aktifkan'}
+                            🔑 Ganti Password
                           </button>
-                        )}
-                      </div>
+                          {s.id !== currentUser?.id && (
+                            <button
+                              type="button"
+                              className={`btn ${s.active ? 'danger' : 'secondary'} sm`}
+                              onClick={() => void handleToggleActive(s)}
+                            >
+                              {s.active ? 'Nonaktifkan' : 'Aktifkan'}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -403,9 +449,9 @@ export const StaffAdminPage: React.FC = () => {
                 </label>
                 <label className="field">
                   <span>Role Akses *</span>
-                  <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                    <option value="staff">Staff Operasional (Pengerjaan & Kasir)</option>
-                    <option value="admin">Administrator (Akses Penuh)</option>
+                  <select value={isAdmin ? role : 'staff'} onChange={(e) => setRole(e.target.value as Role)} disabled={!isAdmin}>
+                    <option value="staff">Staff Operasional (Pengerjaan &amp; Kasir)</option>
+                    {isAdmin && <option value="admin">Administrator (Akses Penuh)</option>}
                   </select>
                 </label>
               </div>

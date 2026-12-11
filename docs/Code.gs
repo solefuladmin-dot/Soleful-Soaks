@@ -185,6 +185,17 @@ function handleRequest(e) {
 
     // 15. Ubah password pegawai (simpan hash + salt, hapus plainPassword)
     if (action === 'changeStaffPassword') {
+      var staffForPwd = getSheetData(ss, 'staff');
+      var targetForPwd = null;
+      for (var pIdx = 0; pIdx < staffForPwd.length; pIdx++) {
+        if (staffForPwd[pIdx].id == payload.id) {
+          targetForPwd = staffForPwd[pIdx];
+          break;
+        }
+      }
+      if (sessionUser.role !== 'admin' && targetForPwd && targetForPwd.role === 'admin') {
+        return jsonResponse({ ok: false, message: 'Staff tidak memiliki izin untuk mengubah kata sandi akun Admin.' });
+      }
       var newPw = String(payload.newPassword || '');
       if (newPw.length < 8) {
         return jsonResponse({ ok: false, message: 'Kata sandi minimal 8 karakter.' });
@@ -200,11 +211,24 @@ function handleRequest(e) {
     // 16. Tambah / update pegawai (hash password di server, jangan simpan plainPassword)
     if (action === 'saveStaff') {
       var stInput = payload.staff || {};
+      var existingRows = getSheetData(ss, 'staff');
+      var existingStaffRow = null;
+      for (var eIdx = 0; eIdx < existingRows.length; eIdx++) {
+        if (existingRows[eIdx].id == stInput.id) {
+          existingStaffRow = existingRows[eIdx];
+          break;
+        }
+      }
+      var requestedRole = stInput.role === 'admin' ? 'admin' : 'staff';
+      if (sessionUser.role !== 'admin' && ((existingStaffRow && existingStaffRow.role === 'admin') || requestedRole === 'admin')) {
+        return jsonResponse({ ok: false, message: 'Staff tidak memiliki izin untuk mengubah atau menonaktifkan akun Admin.' });
+      }
+
       var staffToSave = {
         id: stInput.id,
         email: String(stInput.email || '').trim().toLowerCase(),
         name: String(stInput.name || '').trim(),
-        role: stInput.role === 'admin' ? 'admin' : 'staff',
+        role: requestedRole,
         active: stInput.active !== false && stInput.active !== 'false',
         createdAt: stInput.createdAt || new Date().toISOString(),
         plainPassword: '',
@@ -218,16 +242,10 @@ function handleRequest(e) {
         var salt = generateSalt();
         staffToSave.passwordSalt = salt;
         staffToSave.passwordHash = hashPasswordServer(rawPw, salt);
-      } else {
+      } else if (existingStaffRow) {
         // Pertahankan hash lama saat update profil/status
-        var existingRows = getSheetData(ss, 'staff');
-        for (var idx = 0; idx < existingRows.length; idx++) {
-          if (existingRows[idx].id == staffToSave.id) {
-            staffToSave.passwordSalt = existingRows[idx].passwordSalt || '';
-            staffToSave.passwordHash = existingRows[idx].passwordHash || '';
-            break;
-          }
-        }
+        staffToSave.passwordSalt = existingStaffRow.passwordSalt || '';
+        staffToSave.passwordHash = existingStaffRow.passwordHash || '';
       }
 
       upsertRow(ss, 'staff', 'id', staffToSave.id, staffToSave);

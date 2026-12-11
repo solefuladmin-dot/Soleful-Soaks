@@ -433,6 +433,9 @@ export class LocalRepo implements Repo {
 
   async createStaff(input: { name: string; email: string; password: string; role: Role }) {
     const me = await this.requireStaff();
+    if (me.role !== 'admin' && input.role === 'admin') {
+      throw new Error('Staff tidak memiliki izin untuk membuat akun Admin.');
+    }
     const u = await this.insertStaff(input);
     this.audit(me, 'staff.create', 'staff', u.id, `Akun ${u.email} dibuat`);
     return u;
@@ -443,6 +446,12 @@ export class LocalRepo implements Repo {
     const rows = this.list<StaffUser>('staff');
     const i = rows.findIndex((r) => r.id === id);
     if (i < 0) throw new Error('Akun tidak ditemukan.');
+    if (me.role !== 'admin' && rows[i].role === 'admin') {
+      throw new Error('Staff tidak memiliki izin untuk mengubah atau menonaktifkan akun Admin.');
+    }
+    if (me.role !== 'admin' && patch.role === 'admin') {
+      throw new Error('Staff tidak memiliki izin untuk memberikan role Admin.');
+    }
     if (patch.active === false && id === me.id) throw new Error('Tidak dapat menonaktifkan akun sendiri.');
     rows[i] = { ...rows[i], ...patch };
     if (!rows.some((r) => r.active)) throw new Error('Minimal harus ada satu akun aktif.');
@@ -459,6 +468,9 @@ export class LocalRepo implements Repo {
     const creds = this.list<Credential>('credentials');
     const c = creds.find((x) => x.userId === id);
     if (!u && !c) throw new Error('Akun tidak ditemukan.');
+    if (me.role !== 'admin' && u?.role === 'admin') {
+      throw new Error('Staff tidak memiliki izin untuk mengubah kata sandi akun Admin.');
+    }
 
     const salt = randomSalt();
     const hash = await hashPassword(newPassword, salt);

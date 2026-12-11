@@ -68,6 +68,19 @@ describe('LocalRepo', () => {
       await repo.setupFirstAdmin({ name: 'Admin', email: 'admin@example.com', password: 'rahasia123' });
     });
 
+    it('staff cannot deactivate admin or change admin password', async () => {
+      const admin = (await repo.currentUser())!;
+      await repo.createStaff({ name: 'Kasir', email: 'kasir@example.com', password: 'password123', role: 'staff' });
+      await repo.signOut();
+      await repo.signIn('kasir@example.com', 'password123');
+
+      await expect(repo.updateStaff(admin.id, { active: false })).rejects.toThrow();
+      await expect(repo.changePassword(admin.id, 'newpass123')).rejects.toThrow();
+      await expect(
+        repo.createStaff({ name: 'Rogue', email: 'rogue@example.com', password: 'password123', role: 'admin' }),
+      ).rejects.toThrow();
+    });
+
     it('creates order with price snapshot, payment and history', async () => {
       const o = await repo.createOrder(await draft());
       expect(o.total).toBe(35000);
